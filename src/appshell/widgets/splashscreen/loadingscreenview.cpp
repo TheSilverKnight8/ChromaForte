@@ -37,12 +37,12 @@ static const QString imagePath(":/resources/LoadingScreen.svg");
 
 static constexpr QSize loadingScreenSize(800, 380);
 
-static const QColor messageColor("#F1F1EE");
+static const QColor messageColor("#FAEEDA");
 
 static const QString website(QString("Based on MuseScore Studio %1").arg(MUSE_APP_VERSION));
 static constexpr QRectF websiteRect(loadingScreenSize.width() - 48, loadingScreenSize.height() - 48, 0, 0);
 
-static const QColor versionNumberColor("#F9B233");
+static const QColor versionNumberColor("#FC3F3F");
 static constexpr qreal versionNumberSpacing = 5.0;
 
 LoadingScreenView::LoadingScreenView(QWidget* parent)

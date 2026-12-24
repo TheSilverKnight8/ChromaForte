@@ -132,12 +132,12 @@ void NotationConfiguration::init()
         });
     }
 
-    settings()->setDefaultValue(LIGHT_SCORE_BACKGROUND_COLOR, Val(QColor("#BCC1CC")));
+    settings()->setDefaultValue(LIGHT_SCORE_BACKGROUND_COLOR, Val(QColor("#D8CBB6")));
     settings()->valueChanged(LIGHT_SCORE_BACKGROUND_COLOR).onReceive(nullptr, [this](const Val&) {
         m_backgroundChanged.notify();
     });
 
-    settings()->setDefaultValue(DARK_SCORE_BACKGROUND_COLOR, Val(QColor("#27272B")));
+    settings()->setDefaultValue(DARK_SCORE_BACKGROUND_COLOR, Val(QColor("#00152F")));
     settings()->valueChanged(DARK_SCORE_BACKGROUND_COLOR).onReceive(nullptr, [this](const Val&) {
         m_backgroundChanged.notify();
     });
@@ -579,7 +579,7 @@ bool NotationConfiguration::thinNoteInputCursor() const
 
 QColor NotationConfiguration::loopMarkerColor() const
 {
-    return QColor(0x2456AA);
+    return QColor(0x002657);
 }
 
 QColor NotationConfiguration::selectionColor(engraving::voice_idx_t voiceIndex) const

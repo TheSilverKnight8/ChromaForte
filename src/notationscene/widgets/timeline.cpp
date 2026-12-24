@@ -715,29 +715,29 @@ Timeline::Timeline(QSplitter* splitter, const muse::modularity::ContextPtr& iocC
     setObjectName("Timeline");
 
     // theming
-    _lightTheme.backgroundColor      = QColor(Qt::lightGray);
+    _lightTheme.backgroundColor      = QColor("#E8DAC3");
     _lightTheme.labelsColor1         = QColor(Qt::black);
     _lightTheme.labelsColor2         = QColor(150, 150, 150);
     _lightTheme.labelsColor3         = QColor(211, 211, 211);
     _lightTheme.gridColor1           = QColor(150, 150, 150);
     _lightTheme.gridColor2           = QColor(211, 211, 211);
     _lightTheme.measureMetaColor     = QColor(0, 0, 0);
-    _lightTheme.selectionColor       = QColor(173, 216, 230);
-    _lightTheme.nonVisiblePenColor   = QColor(100, 150, 250);
+    _lightTheme.selectionColor       = QColor("#FBA79A");
+    _lightTheme.nonVisiblePenColor   = QColor("#FC3F3F");
     _lightTheme.nonVisibleBrushColor = QColor(192, 192, 192, 180);
     _lightTheme.colorBoxColor        = QColor(Qt::gray);
     _lightTheme.metaValuePenColor    = QColor(Qt::black);
     _lightTheme.metaValueBrushColor  = QColor(Qt::gray);
 
-    _darkTheme.backgroundColor       = QColor(35, 35, 35);
+    _darkTheme.backgroundColor       = QColor("#001A3D");
     _darkTheme.labelsColor1          = QColor(225, 225, 225);
     _darkTheme.labelsColor2          = QColor(55, 55, 55);
     _darkTheme.labelsColor3          = QColor(70, 70, 70);
     _darkTheme.gridColor1            = QColor(50, 50, 50);
     _darkTheme.gridColor2            = QColor(75, 75, 75);
     _darkTheme.measureMetaColor      = QColor(200, 200, 200);
-    _darkTheme.selectionColor        = QColor(55, 70, 75);
-    _darkTheme.nonVisiblePenColor    = QColor(40, 60, 80);
+    _darkTheme.selectionColor        = QColor("#7E334B");
+    _darkTheme.nonVisiblePenColor    = QColor("#FC3F3F");
     _darkTheme.nonVisibleBrushColor  = QColor(55, 55, 55, 180);
     _darkTheme.colorBoxColor         = QColor(Qt::gray);
     _darkTheme.metaValuePenColor     = QColor(Qt::lightGray);

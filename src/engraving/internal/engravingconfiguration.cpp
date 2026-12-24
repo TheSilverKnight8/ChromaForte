@@ -67,7 +67,7 @@ static const Color UNLINKED_ITEM_COLOR = "#FF9300";
 void EngravingConfiguration::init()
 {
     static const std::vector<Color> DEFAULT_VOICE_COLORS {
-        "#0065BF",
+        "#FC3F3F", // the selection color: with hidden layers it is used for every note
         "#007F00",
         "#C53F00",
         "#C31989",
@@ -88,8 +88,9 @@ void EngravingConfiguration::init()
         Settings::Key key("engraving", "engraving/colors/voice" + std::to_string(voice + 1));
 
         settings()->setDefaultValue(key, Val(DEFAULT_VOICE_COLORS[voice % 4].toQColor()));
-        settings()->setDescription(key, muse::qtrc("engraving", "Voice %1 color").arg(voice + 1).toStdString());
-        settings()->setCanBeManuallyEdited(key, true);
+        settings()->setDescription(key, MScore::hiddenLayers ? muse::trc("engraving", "Selection color")
+                                   : muse::qtrc("engraving", "Voice %1 color").arg(voice + 1).toStdString());
+        settings()->setCanBeManuallyEdited(key, !MScore::hiddenLayers || voice == 0);
         settings()->valueChanged(key).onReceive(this, [this, voice](const Val& val) {
             Color color = val.toQColor();
             VOICE_COLORS[voice].color = color;
@@ -103,7 +104,7 @@ void EngravingConfiguration::init()
     static constexpr int ALL_VOICES_IDX = VOICES;
     settings()->setDefaultValue(ALL_VOICES_COLOR, Val(DEFAULT_VOICE_COLORS.back().toQColor()));
     settings()->setDescription(ALL_VOICES_COLOR, muse::trc("engraving", "All voices color"));
-    settings()->setCanBeManuallyEdited(ALL_VOICES_COLOR, true);
+    settings()->setCanBeManuallyEdited(ALL_VOICES_COLOR, !MScore::hiddenLayers);
     settings()->valueChanged(ALL_VOICES_COLOR).onReceive(this, [&](const Val& val) {
         Color color = val.toQColor();
         VOICE_COLORS[ALL_VOICES_IDX].color = color;
@@ -312,7 +313,7 @@ double EngravingConfiguration::guiScaling() const
 
 Color EngravingConfiguration::selectionColor(voice_idx_t voice, bool itemVisible, bool itemIsUnlinkedFromScore) const
 {
-    if (MScore::hiddenLayers && voice < VOICES) {
+    if (MScore::hiddenLayers) {
         voice = 0; // colors would show which layer a note is in
     }
     Color color = itemIsUnlinkedFromScore ? unlinkedColor() : VOICE_COLORS[voice].color;
