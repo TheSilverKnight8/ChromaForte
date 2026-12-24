@@ -1875,7 +1875,9 @@ bool TRead::readProperties(Arpeggio* a, XmlReader& e, ReadContext& ctx)
     } else if (tag == "userLen2") {
         a->setUserLen2(e.readDouble() * a->spatium());
     } else if (tag == "span") {
-        a->setSpan(e.readInt());
+        // Counted in voices from the voice of the chord, with four for each staff
+        const int track = static_cast<int>(a->track());
+        a->setSpan(trackFromFile(trackToFile(track) + e.readInt() - 1) - track + 1);
     } else if (tag == "play") {
         a->setPlayArpeggio(e.readBool());
     } else if (tag == "timeStretch") {

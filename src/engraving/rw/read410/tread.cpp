@@ -1918,6 +1918,10 @@ void TRead::read(Arpeggio* a, XmlReader& e, ReadContext& ctx)
             if (ctx.mscVersion() < 420) {
                 // Span now refers to number of voices spanned, not staves
                 span = (span - 1) * VOICES + 1;
+            } else {
+                // Counted in voices from the voice of the chord, with four for each staff
+                const int track = static_cast<int>(a->track());
+                span = trackFromFile(trackToFile(track) + span - 1) - track + 1;
             }
             a->setSpan(span);
         } else if (tag == "play") {

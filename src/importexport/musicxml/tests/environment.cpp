@@ -50,6 +50,7 @@ static muse::testing::SuiteEnvironment musicxml_se(
 
     mu::engraving::MScore::testMode = true;
     mu::engraving::MScore::noGui = true;
+    mu::engraving::MScore::hiddenLayers = false; // these are MuseScore's tests
 
     loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
 }

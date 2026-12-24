@@ -63,7 +63,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 
 | Item | Choice | Why |
 | --- | --- | --- |
-| Track numbers in files | Written the way MuseScore writes them for its four voices. Layers 5 to 16 get numbers of their own. | Scores from MuseScore open correctly. How a score with more than four layers should open in regular MuseScore is not decided (SPEC 8). |
+| Voice and track numbers in files (MuseScore files and MusicXML) | Written the way MuseScore writes them for its four voices. Layers 5 to 16 get numbers after those. | Scores from MuseScore open correctly. How a score with more than four layers should open in regular MuseScore is not decided (SPEC 8). |
 | Parts | A part always shows every layer. MuseScore's choice of voices for a part is ignored. | There are no voices to choose from. |
 
 ### Fixes in MuseScore's own code
@@ -79,7 +79,9 @@ The random editing test found these with hidden layers on. They were not tested 
 All of them run with hidden layers off, to show that nothing else changed. Two kinds of edits were needed:
 
 - Tests that named the second staff as "track 4" now say `1 * VOICES`.
-- One expected result changed. MuseScore's Implode command puts several staves on one. In its test file, one note needs a fifth voice, and MuseScore leaves it out. With 16 layers it is kept.
+- Three expected results changed, each because MuseScore leaves out notes that need a fifth voice on a staff and Chromaforte keeps them: the Implode command (`implodeScore`) and two MusicXML imports (`voiceMapper1`, `voiceMapper3`).
+
+One MusicXML test fails, `inferredTechnique`. It guesses a playing technique from words such as "con sord" by taking the first match from an unordered list, so its result seems to depend on the compiler. It has not been run on the unchanged source to confirm that.
 
 ## Not done yet, for Stage 3
 

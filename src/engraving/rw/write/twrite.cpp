@@ -681,7 +681,8 @@ void TWrite::writeProperties(const Arpeggio* item, XmlWriter& xml, WriteContext&
         xml.tag("userLen2", item->userLen2() / item->spatium());
     }
     if (item->span() != 1) {
-        xml.tag("span", item->span());
+        const int track = static_cast<int>(item->track());
+        xml.tag("span", trackToFile(track + item->span() - 1) - trackToFile(track) + 1);
     }
     writeProperty(item, xml, Pid::PLAY);
     writeProperty(item, xml, Pid::TIME_STRETCH);
