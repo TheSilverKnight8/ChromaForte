@@ -64,12 +64,39 @@ jobs:
       - name: Package
         run: bash buildscripts/packaging/macOS/package_chromaforte.sh
 
+      # Kept first, so that a problem with the Releases page cannot lose a finished build
+      - name: Keep the app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chromaforte-mac
+          path: applebuild/*.dmg
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
+  # On its own, so that it can be repeated without using Mac build time
+  release:
+    needs: mac
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: Chromaforte-mac
+          path: app
+
       - name: Add to the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(sed -n 's/^set(CHROMAFORTE_VERSION "\(.*\)")/\1/p' version.cmake)
           TAG="v$VERSION-build$GITHUB_RUN_NUMBER"
-          gh release create "$TAG" applebuild/*.dmg --prerelease --target "$GITHUB_SHA" \
-            --title "Chromaforte $VERSION (build $GITHUB_RUN_NUMBER)" \
-            --notes "Test version for Mac. Built from commit $GITHUB_SHA."
+          release() {
+            gh release create "$TAG" app/*.dmg --prerelease "$@" \
+              --title "Chromaforte $VERSION (build $GITHUB_RUN_NUMBER)" \
+              --notes "Test version for Mac. Built from commit $GITHUB_SHA."
+          }
+          # GitHub can refuse a release on a branch's commit. Then the tag goes on main; the notes name the right commit.
+          release --target "$GITHUB_SHA" || release
