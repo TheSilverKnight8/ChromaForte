@@ -35,6 +35,7 @@
 #include "drumset.h"
 #include "excerpt.h"
 #include "factory.h"
+#include "hiddenlayers.h"
 #include "masterscore.h"
 #include "measure.h"
 #include "measurerepeat.h"
@@ -183,6 +184,16 @@ Note* Score::addPitch(NoteVal& nval, bool addFlag, InputState* externalInputStat
             return nullptr;
         }
         return addPitchToChord(nval, toChord(c), externalInputState);
+    }
+
+    if (hiddenlayers::enabled() && !is.drumset() && is.segment()
+        && !(is.cr() && (is.cr()->isChord() || is.cr()->tuplet()))) {
+        // No note to replace: the first layer that is free for the whole note
+        const track_idx_t newTrack = hiddenlayers::trackForNewNote(this, is.staffIdx(), is.tick(), is.duration().fraction());
+        const EngravingItem* there = newTrack == muse::nidx ? nullptr : is.segment()->element(newTrack);
+        if (newTrack != muse::nidx && !(there && there->isChord())) {
+            is.setTrack(newTrack);
+        }
     }
 
     expandVoice(is.segment(), is.track());
@@ -359,12 +370,40 @@ Ret Score::putNote(const PointF& pos, bool replace, bool insert)
     }
 }
 
+//! Hidden layers: the track for what is about to be entered
+track_idx_t Score::trackForInput(staff_idx_t staffIdx, const Fraction& tick, bool replace) const
+{
+    if (m_is.rest() || replace) {
+        // Rests, and notes that replace one, go where the note is that starts here
+        const Segment* segment = tick2segment(tick, false, SegmentType::ChordRest);
+        for (track_idx_t track = staff2track(staffIdx); segment && track < staff2track(staffIdx + 1); ++track) {
+            if (segment->element(track) && segment->element(track)->isChord()) {
+                return track;
+            }
+        }
+        if (m_is.rest()) {
+            return staff2track(staffIdx);
+        }
+    }
+    return hiddenlayers::trackForNewNote(this, staffIdx, tick, m_is.duration().fraction());
+}
+
 Ret Score::putNote(const Position& p, bool replace)
 {
     Staff* st   = staff(p.staffIdx);
     Segment* s  = p.segment;
 
-    m_is.setTrack(p.staffIdx * VOICES + m_is.voice());
+    if (hiddenlayers::enabled() && !st->isTabStaff(s->tick()) && !st->isDrumStaff(s->tick())) {
+        const Fraction tick = p.tick.negative() ? s->tick() : p.tick;
+        const track_idx_t track = trackForInput(p.staffIdx, tick, replace);
+        if (track == muse::nidx) {
+            return make_ret(Ret::Code::UnknownError);
+        }
+        s = s->measure()->undoGetSegment(SegmentType::ChordRest, tick);
+        m_is.setTrack(track);
+    } else {
+        m_is.setTrack(p.staffIdx * VOICES + m_is.voice());
+    }
     m_is.setSegment(s);
 
     if (mu::engraving::Excerpt* excerpt = score()->excerpt()) {

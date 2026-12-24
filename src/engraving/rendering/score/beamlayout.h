@@ -51,6 +51,7 @@ public:
     static bool isStartOfNonCrossBeam(ChordRest* cr);
     static bool isStartOfCrossBeam(ChordRest* cr);
     static void createBeams(LayoutContext& ctx, Measure* measure);
+    static void updateBeamDirections(LayoutContext& ctx, const Measure* measure);
     static void restoreBeams(Measure* m, LayoutContext& ctx);
     static bool measureMayHaveBeamsJoinedIntoNext(const Measure* measure);
     static void breakCrossMeasureBeams(Measure* measure, LayoutContext& ctx);

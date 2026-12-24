@@ -22,6 +22,8 @@
 
 #include "restlayout.h"
 
+#include "dom/hiddenlayers.h"
+
 #include "beamlayout.h"
 #include "chordlayout.h"
 #include "tlayout.h"
@@ -694,6 +696,9 @@ int RestLayout::computeNaturalLine(int lines)
 int RestLayout::computeVoiceOffset(const Rest* item, Rest::LayoutData* ldata)
 {
     ldata->mergedRests.clear();
+    if (hiddenlayers::enabled()) {
+        return 0; // a rest shows only where the staff is silent, so nothing has to be avoided
+    }
     Segment* s = item->segment();
     Measure* measure = item->measure();
     bool offsetVoices = s && measure && (item->voice() > 0 || measure->hasVoices(item->staffIdx(), item->tick(), item->actualTicks()));

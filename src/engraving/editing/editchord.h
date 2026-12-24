@@ -24,6 +24,7 @@
 
 #include "undo.h"
 #include "../dom/parenthesis.h"
+#include "../dom/rest.h"
 
 namespace mu::engraving {
 class EditChord
@@ -60,6 +61,23 @@ public:
     UNDO_TYPE(CommandType::ChangeChordStaffMove)
     UNDO_NAME("ChangeChordStaffMove")
     UNDO_CHANGED_OBJECTS({ chordRest })
+};
+
+class ChangeRestGap : public UndoCommand
+{
+    OBJECT_ALLOCATOR(engraving, ChangeRestGap)
+
+    Rest* m_rest = nullptr;
+    bool m_gap = false;
+
+    void flip(EditData*) override;
+
+public:
+    ChangeRestGap(Rest* rest, bool gap)
+        : m_rest(rest), m_gap(gap) {}
+
+    UNDO_NAME("ChangeRestGap")
+    UNDO_CHANGED_OBJECTS({ m_rest })
 };
 
 class SwapCR : public UndoCommand

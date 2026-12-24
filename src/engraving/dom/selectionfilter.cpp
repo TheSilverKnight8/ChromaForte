@@ -286,6 +286,10 @@ bool SelectionFilter::canSelectTuplet(const Tuplet* tuplet, const Fraction& sele
 
 bool SelectionFilter::canSelectVoice(track_idx_t track) const
 {
+    if (MScore::hiddenLayers) {
+        return true; // there are no voices to filter by
+    }
+
     voice_idx_t voice = track2voice(track);
     switch (voice) {
     case 0:

@@ -229,8 +229,8 @@ bool Read460::readScoreTag(Score* score, XmlReader& e, ReadContext& ctx)
         } else if (e.name() == "Tracklist") {
             int strack = e.intAttribute("sTrack",   -1);
             int dtrack = e.intAttribute("dstTrack", -1);
-            if (strack != -1 && dtrack != -1) {
-                ctx.tracks().insert({ strack, dtrack });
+            if (strack != -1 && dtrack != -1 && !MScore::hiddenLayers) { // parts always show every layer
+                ctx.tracks().insert({ trackFromFile(strack), trackFromFile(dtrack) });
             }
             e.skipCurrentElement();
         } else if (tag == "Score") {
@@ -685,7 +685,7 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                     EngravingItem* el = Factory::createItemByName(tag, score->dummy());
                     el->setTrack(ctx.track());                // a valid track might be necessary for el->read() to work
                     if (el->isFermata()) {
-                        el->setPlacement(el->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+                        el->setPlacement(isDownTrack(el->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
                     }
                     TRead::readItem(el, e, ctx);
 
@@ -722,7 +722,7 @@ bool Read460::pasteStaff(XmlReader& e, Segment* dst, staff_idx_t dstStaff, Fract
                     Segment* segment = m->undoGetSegment(SegmentType::Breath, tick);
                     Breath* breath = Factory::createBreath(segment);
                     breath->setTrack(ctx.track());
-                    breath->setPlacement(breath->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+                    breath->setPlacement(isDownTrack(breath->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
                     TRead::read(breath, e, ctx);
                     breath->setParent(segment);
                     score->undoChangeElement(segment->element(ctx.track()), breath);
@@ -893,7 +893,7 @@ void Read460::pasteSymbols(XmlReader& e, ChordRest* dst)
             const AsciiStringView tag(e.name());
 
             if (tag == "trackOffset") {
-                destTrack = startTrack + e.readInt();
+                destTrack = startTrack + trackFromFile(e.readInt());
                 currSegm  = startSegm;
             } else if (tag == "tickOffset") {
                 destTick = startTick + Fraction::fromTicks(e.readInt());

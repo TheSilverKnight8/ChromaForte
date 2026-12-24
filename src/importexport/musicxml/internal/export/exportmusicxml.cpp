@@ -448,6 +448,20 @@ private:
 //   fractionToStdString
 //---------------------------------------------------------
 
+//! The number of a voice in the part. As in MuseScore, each staff has four; layers after the fourth are numbered after those.
+static int xmlVoice(const ChordRest* cr, staff_idx_t staff)
+{
+    constexpr int firstVoices = 4;
+    constexpr int otherVoices = static_cast<int>(VOICES) - firstVoices;
+    // staff is 0 for a single-staff part
+    const int staffInPart = staff == 0 ? 0 : static_cast<int>(staff) - 1;
+    const int voice = static_cast<int>(cr->voice());
+    if (voice < firstVoices) {
+        return staffInPart * firstVoices + voice + 1;
+    }
+    return static_cast<int>(cr->part()->nstaves()) * firstVoices + staffInPart * otherVoices + voice - firstVoices + 1;
+}
+
 #ifdef DEBUG_TICK
 static std::string fractionToStdString(const Fraction& f)
 {
@@ -4452,14 +4466,7 @@ void ExportMusicXml::chord(Chord* chord, staff_idx_t staff, const std::vector<Ly
         }
 
         // voice
-        // for a single-staff part, staff is 0, which needs to be corrected
-        // to calculate the correct voice number
-        voice_idx_t voice = (static_cast<int>(staff) - 1) * VOICES + note->chord()->voice() + 1;
-        if (staff == 0) {
-            voice += VOICES;
-        }
-
-        m_xml.tag("voice", static_cast<int>(voice));
+        m_xml.tag("voice", xmlVoice(note->chord(), staff));
 
         writeType(m_xml, note);
         for (const NoteDot* dot : note->dots()) {
@@ -4669,13 +4676,7 @@ void ExportMusicXml::rest(Rest* rest, staff_idx_t staff, const std::vector<Lyric
 
     m_xml.tag("duration", calculateDurationInDivisions(tickLen, m_div));
 
-    // for a single-staff part, staff is 0, which needs to be corrected
-    // to calculate the correct voice number
-    voice_idx_t voice = (static_cast<int>(staff) - 1) * VOICES + rest->voice() + 1;
-    if (staff == 0) {
-        voice += VOICES;
-    }
-    m_xml.tag("voice", static_cast<int>(voice));
+    m_xml.tag("voice", xmlVoice(rest, staff));
 
     // do not output a "type" element for whole measure rest
     if (!d.isMeasure()) {

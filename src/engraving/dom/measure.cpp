@@ -44,6 +44,7 @@
 #include "clef.h"
 #include "durationelement.h"
 #include "factory.h"
+#include "hiddenlayers.h"
 #include "hook.h"
 #include "key.h"
 #include "keysig.h"
@@ -2369,6 +2370,10 @@ bool Measure::hasVoices(staff_idx_t staffIdx, Fraction stick, Fraction len, bool
         // (rather than checking tick ranges)
         stick = tick();
         len = stretchedLen(st);
+    }
+
+    if (hiddenlayers::enabled()) {
+        return hiddenlayers::hasOverlap(this, staffIdx, stick, len, considerInvisible);
     }
 
     track_idx_t strack = staffIdx * VOICES + 1;

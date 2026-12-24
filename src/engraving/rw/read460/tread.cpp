@@ -544,7 +544,7 @@ bool TRead::readItemProperties(EngravingItem* item, XmlReader& e, ReadContext& c
     } else if (TRead::readProperty(item, tag, e, ctx, Pid::MIN_DISTANCE)) {
     } else if (TRead::readProperty(item, tag, e, ctx, Pid::AUTOPLACE)) {
     } else if (tag == "track") {
-        item->setTrack(e.readInt() + ctx.trackOffset());
+        item->setTrack(trackFromFile(e.readInt()) + ctx.trackOffset());
     } else if (tag == "color") {
         item->setColor(e.readColor());
     } else if (tag == "visible") {
@@ -1875,7 +1875,9 @@ bool TRead::readProperties(Arpeggio* a, XmlReader& e, ReadContext& ctx)
     } else if (tag == "userLen2") {
         a->setUserLen2(e.readDouble() * a->spatium());
     } else if (tag == "span") {
-        a->setSpan(e.readInt());
+        // Counted in voices from the voice of the chord, with four for each staff
+        const int track = static_cast<int>(a->track());
+        a->setSpan(trackFromFile(trackToFile(track) + e.readInt() - 1) - track + 1);
     } else if (tag == "play") {
         a->setPlayArpeggio(e.readBool());
     } else if (tag == "timeStretch") {
@@ -2586,6 +2588,8 @@ bool TRead::readProperties(ChordRest* ch, XmlReader& e, ReadContext& ctx)
         if (ch->actualDurationType().type() != DurationType::V_MEASURE) {
             ch->setTicks(ch->actualDurationType().fraction());
         }
+    } else if (tag == "beamFromLayer") {
+        ch->setBeamFromLayer(e.readInt());
     } else if (tag == "BeamMode") {
         ch->setBeamMode(TConv::fromXml(e.readAsciiText(), BeamMode::AUTO));
     } else if (tag == "Articulation") {
@@ -3310,7 +3314,7 @@ bool TRead::readProperties(Note* n, XmlReader& e, ReadContext& ctx)
         n->setTpc1(tpc);
         n->setTpc2(tpc);
     } else if (tag == "track") {          // for performance
-        n->setTrack(e.readInt());
+        n->setTrack(trackFromFile(e.readInt()));
     } else if (tag == "Accidental") {
         Accidental* a = Factory::createAccidental(n);
         a->setTrack(n->track());

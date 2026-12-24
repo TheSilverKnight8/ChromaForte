@@ -328,7 +328,7 @@ void MeasureRead::readVoice(Measure* measure, XmlReader& e, ReadContext& ctx, in
             segment = measure->getSegment(SegmentType::Breath, ctx.tick());
             Breath* breath = Factory::createBreath(segment);
             breath->setTrack(ctx.track());
-            breath->setPlacement(breath->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+            breath->setPlacement(isDownTrack(breath->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
             TRead::read(breath, e, ctx);
             segment->add(breath);
         } else if (tag == "Spanner") {
@@ -518,7 +518,7 @@ void MeasureRead::readVoice(Measure* measure, XmlReader& e, ReadContext& ctx, in
         } else if (tag == "Fermata") {
             fermata = Factory::createFermata(ctx.dummy()->segment());
             fermata->setTrack(ctx.track());
-            fermata->setPlacement(fermata->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+            fermata->setPlacement(isDownTrack(fermata->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
             TRead::read(fermata, e, ctx);
         } else if (tag == "Image") {
             if (MScore::noImages) {

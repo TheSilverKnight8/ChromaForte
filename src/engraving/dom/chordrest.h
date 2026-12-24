@@ -76,6 +76,10 @@ public:
     void setBeamMode(BeamMode m) { m_beamMode = m; }
     BeamMode beamMode() const { return m_beamMode; }
 
+    //! For a beam the user made: the layer of the note before this one in the beam, or -1 (hidden layers)
+    void setBeamFromLayer(int layer) { m_beamFromLayer = layer; }
+    int beamFromLayer() const { return m_beamFromLayer; }
+
     void setBeam(Beam* b);
     void setBeamlet(BeamSegment* b);
     BeamSegment* beamlet() const { return m_beamlet; }
@@ -215,6 +219,7 @@ protected:
     Beam* m_beam = nullptr;
     BeamSegment* m_beamlet = nullptr;
     BeamMode m_beamMode = BeamMode::INVALID;
+    int m_beamFromLayer = -1;
     bool m_isSmall = false;
     bool m_melismaEnd = false;
 

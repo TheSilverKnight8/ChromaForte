@@ -167,6 +167,7 @@ enum class Pid : short {
     USER_MODIFIED,
     BEAM_POS,
     BEAM_MODE,
+    BEAM_FROM_LAYER,
     BEAM_NO_SLOPE,
     BEAM_CROSS_STAFF_MOVE,
     USER_LEN,         // used for stems

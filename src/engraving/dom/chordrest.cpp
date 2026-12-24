@@ -92,6 +92,7 @@ ChordRest::ChordRest(const ChordRest& cr, bool link)
                            // simply copied from another CR
 
     m_beamMode     = cr.m_beamMode;
+    m_beamFromLayer = cr.m_beamFromLayer;
     m_isSmall     = cr.m_isSmall;
     m_melismaEnd   = cr.m_melismaEnd;
     m_crossMeasure = cr.m_crossMeasure;
@@ -200,7 +201,7 @@ EngravingItem* ChordRest::drop(EditData& data)
         b->setPos(PointF());
         // allow breath marks in voice > 1
         b->setTrack(track());
-        b->setPlacement(b->track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+        b->setPlacement(isDownTrack(b->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
 
         // TODO: insert automatically in all staves?
 
@@ -255,7 +256,7 @@ EngravingItem* ChordRest::drop(EditData& data)
         return nullptr;
 
     case ElementType::FERMATA:
-        e->setPlacement(track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE);
+        e->setPlacement(isDownTrack(track()) ? PlacementV::BELOW : PlacementV::ABOVE);
         for (EngravingItem* el: segment()->annotations()) {
             if (el->isFermata() && (el->track() == track())) {
                 if (el->subtype() == e->subtype()) {
@@ -451,6 +452,9 @@ Beam* ChordRest::beam() const
 
 void ChordRest::setBeam(Beam* b)
 {
+    if (m_beam != b) {
+        m_beamlet = nullptr; // it is a part of the old beam, which may be deleted before this chord gets a new one
+    }
     m_beam = b;
 }
 
@@ -706,6 +710,7 @@ PropertyValue ChordRest::getProperty(Pid propertyId) const
     switch (propertyId) {
     case Pid::SMALL:      return PropertyValue::fromValue(isSmall());
     case Pid::BEAM_MODE:  return beamMode();
+    case Pid::BEAM_FROM_LAYER: return beamFromLayer();
     case Pid::STAFF_MOVE: return staffMove();
     case Pid::DURATION_TYPE_WITH_DOTS: return actualDurationType().typeWithDots();
     default:              return DurationElement::getProperty(propertyId);
@@ -724,6 +729,9 @@ bool ChordRest::setProperty(Pid propertyId, const PropertyValue& v)
         break;
     case Pid::BEAM_MODE:
         setBeamMode(v.value<BeamMode>());
+        break;
+    case Pid::BEAM_FROM_LAYER:
+        setBeamFromLayer(v.toInt());
         break;
     case Pid::STAFF_MOVE:
         setStaffMove(v.toInt());
@@ -753,6 +761,8 @@ PropertyValue ChordRest::propertyDefault(Pid propertyId) const
         return false;
     case Pid::BEAM_MODE:
         return BeamMode::AUTO;
+    case Pid::BEAM_FROM_LAYER:
+        return -1;
     case Pid::STAFF_MOVE:
         return 0;
     default:

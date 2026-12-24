@@ -388,6 +388,8 @@ set_source_files_properties(
     rw/read460/tread.cpp
     rw/read460/connectorinforeader.cpp
 
+    dom/hiddenlayers.cpp
+
     PROPERTIES SKIP_UNITY_BUILD_INCLUSION ON
 )
 

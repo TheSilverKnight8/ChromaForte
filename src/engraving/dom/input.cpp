@@ -370,6 +370,16 @@ void InputState::setSegment(Segment* s)
     m_lastSegment = s;
 }
 
+Fraction InputState::snapTicks() const
+{
+    const Fraction snap = m_snapDuration.ticks();
+    if (!m_duration.isValid() || m_duration.isZero() || m_duration.isMeasure()) {
+        return snap;
+    }
+    // Dots do not count: a dotted 16th snaps to 16ths
+    return std::min(snap, TDuration(m_duration.type()).ticks());
+}
+
 //---------------------------------------------------------
 //   nextInputPos
 //---------------------------------------------------------

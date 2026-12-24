@@ -34,6 +34,7 @@
 #include "dom/fingering.h"
 #include "dom/glissando.h"
 #include "dom/guitarbend.h"
+#include "dom/hiddenlayers.h"
 #include "dom/hook.h"
 #include "dom/ledgerline.h"
 #include "dom/lyrics.h"
@@ -835,7 +836,7 @@ void ChordLayout::layoutArticulations(Chord* item, LayoutContext& ctx)
             a->setUp(item->up());         // if there are voices place articulation at stem
         } else if (a->anchor() == ArticulationAnchor::AUTO) {
             if (a->isOrnament()) {
-                bool oddVoice = item->track() % 2;
+                bool oddVoice = hiddenlayers::isLower(item);
                 a->setUp(!oddVoice);
             } else if (a->symId() >= SymId::articMarcatoAbove && a->symId() <= SymId::articMarcatoTenutoBelow) {
                 a->setUp(true);         // Gould, p. 117: strong accents above staff
@@ -1582,7 +1583,13 @@ void ChordLayout::computeUp(const Chord* item, Chord::LayoutData* ldata, const L
     }
 
     bool staffHasMultipleVoices = item->measure()->hasVoices(item->staffIdx(), item->tick(), item->actualTicks());
-    if (staffHasMultipleVoices) {
+    if (hiddenlayers::enabled()) {
+        const hiddenlayers::Side side = hiddenlayers::side(item);
+        if (side != hiddenlayers::Side::NONE) {
+            ldata->up = side == hiddenlayers::Side::UP;
+            return;
+        }
+    } else if (staffHasMultipleVoices) {
         bool isTrackEven = item->track() % 2 == 0;
         ldata->up = isTrackEven;
         return;
@@ -2081,14 +2088,14 @@ void ChordLayout::calculateChordOffsets(Segment* segment, staff_idx_t staffIdx, 
                         n->setDotsHidden(true);
                     } else if (onLine) {
                         // hide dots for lower voice
-                        if (previousNote->voice() & 1) {
+                        if (hiddenlayers::isLower(previousNote->chord())) {
                             previousNote->setDotsHidden(true);
                         } else {
                             n->setDotsHidden(true);
                         }
                     } else {
                         // hide dots for upper voice
-                        if (!(previousNote->voice() & 1)) {
+                        if (!hiddenlayers::isLower(previousNote->chord())) {
                             previousNote->setDotsHidden(true);
                         } else {
                             n->setDotsHidden(true);
@@ -2554,7 +2561,7 @@ void ChordLayout::placeDots(const std::vector<Chord*>& chords, const std::vector
                     break;
                 }
                 if (note->line() == otherNote->line()) {
-                    bool adjustDown = (note->chord()->voice() & 1) && !note->chord()->up();
+                    bool adjustDown = hiddenlayers::isLower(note->chord()) && !note->chord()->up();
                     note->setDotRelativeLine(adjustDown ? 2 : -2);
                     break;
                 }
@@ -2683,10 +2690,10 @@ void ChordLayout::layoutChords3(const std::vector<Chord*>& chords,
                     // space
                     if (intervalAbove == 0 && above->chord()->dots()) {
                         // unison
-                        if (!(note->voice() & 1)) {
+                        if (!hiddenlayers::isLower(note->chord())) {
                             dotPosition = DirectionV::UP; // space, doesn't matter
                         } else {
-                            if (!(above->voice() & 1)) {
+                            if (!hiddenlayers::isLower(above->chord())) {
                                 above->setDotPosition(DirectionV::UP);
                             } else {
                                 dotPosition = DirectionV::DOWN;
@@ -2697,7 +2704,7 @@ void ChordLayout::layoutChords3(const std::vector<Chord*>& chords,
             }
         }
         if (dotPosition == DirectionV::AUTO) {
-            dotPosition = note->voice() & 1 ? DirectionV::DOWN : DirectionV::UP;
+            dotPosition = hiddenlayers::isLower(note->chord()) ? DirectionV::DOWN : DirectionV::UP;
         }
         note->setDotPosition(dotPosition);
     }
@@ -2840,7 +2847,7 @@ void ChordLayout::getNoteListForDots(Chord* c, std::vector<Note*>& topDownNotes,
         for (Note* note : c->notes()) {
             if (note->line() & 1) {
                 int newOffset = 0;
-                bool adjustDown = (c->voice() & 1) && !c->up();
+                bool adjustDown = hiddenlayers::isLower(c) && !c->up();
                 if (!anchoredDots.empty() && anchoredDots.back() == note->line()) {
                     if (anchoredDots.size() >= 2 && anchoredDots[anchoredDots.size() - 2] == note->line() + (adjustDown ? 2 : -2)) {
                         newOffset = adjustDown ? -2 : 2;
@@ -2865,7 +2872,7 @@ void ChordLayout::getNoteListForDots(Chord* c, std::vector<Note*>& topDownNotes,
                 if (voiceChord->vStaffIdx() != c->vStaffIdx()) {
                     continue;
                 }
-                bool startFromTop = !((voiceChord->voice() & 1) && !voiceChord->up()) && voiceChord->staffMove() != -1;
+                bool startFromTop = !(hiddenlayers::isLower(voiceChord) && !voiceChord->up()) && voiceChord->staffMove() != -1;
                 if (startFromTop) {
                     for (Note* note : voiceChord->notes()) {
                         if (note->line() & 1) {

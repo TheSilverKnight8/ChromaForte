@@ -72,6 +72,12 @@ public:
     void setDuration(const TDuration& d) { m_duration = d; }
     TDuration duration() const { return m_duration; }
     void setDots(int n);
+
+    //! Spacing of the positions where a note can go while another one is sounding (hidden layers)
+    void setSnapDuration(const TDuration& d) { m_snapDuration = d; }
+    TDuration snapDuration() const { return m_snapDuration; }
+    //! The spacing in use: a selected note that is shorter makes it finer
+    Fraction snapTicks() const;
     Fraction ticks() const { return m_duration.ticks(); }
 
     Segment* segment() const { return m_segment; }
@@ -156,6 +162,7 @@ private:
     NoteEntryMethod m_noteEntryMethod = NoteEntryMethod::BY_NOTE_NAME;
 
     TDuration m_duration = DurationType::V_INVALID; // currently duration
+    TDuration m_snapDuration = DurationType::V_EIGHTH;
     bool m_rest = false; // rest mode
 
     NoteType m_noteType = NoteType::NORMAL;

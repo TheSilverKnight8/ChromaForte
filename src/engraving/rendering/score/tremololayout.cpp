@@ -24,6 +24,7 @@
 #include "global/types/number.h"
 
 #include "dom/chord.h"
+#include "dom/hiddenlayers.h"
 #include "dom/stem.h"
 #include "dom/tremolotwochord.h"
 #include "dom/tremolosinglechord.h"
@@ -195,7 +196,7 @@ void TremoloLayout::calcIsUp(TremoloTwoChord* item)
     } else if (item->chord1()->staffMove() < 0 || item->chord2()->staffMove() < 0) {
         isUp = true;
     } else if (hasVoices) {
-        isUp = item->chord1()->track() % 2 == 0;
+        isUp = hiddenlayers::enabled() ? hiddenlayers::side(item->chord1()) != hiddenlayers::Side::DOWN : item->chord1()->track() % 2 == 0;
     }
 
     item->setUp(isUp);

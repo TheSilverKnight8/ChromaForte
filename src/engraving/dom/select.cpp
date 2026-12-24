@@ -1292,7 +1292,7 @@ muse::ByteArray Selection::symbolListMimeData() const
         int numSegs;
         track_idx_t track = static_cast<track_idx_t>(iter->first >> 32);
         if (currTrack != track) {
-            xml.tag("trackOffset", static_cast<int>(track - topTrack));
+            xml.tag("trackOffset", trackToFile(static_cast<int>(track - topTrack)));
             currTrack = track;
             seg       = firstSeg;
         }

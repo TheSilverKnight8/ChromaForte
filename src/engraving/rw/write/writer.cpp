@@ -124,7 +124,10 @@ void Writer::write(Score* score, XmlWriter& xml, WriteContext& ctx, compat::Writ
         const TracksMap& tracks = e->tracksMapping();
         if (!(tracks.size() == e->nstaves() * VOICES) && !tracks.empty()) {
             for (auto it = tracks.begin(); it != tracks.end(); ++it) {
-                xml.tag("Tracklist", { { "sTrack", it->first }, { "dstTrack", it->second } });
+                if (track2voice(it->first) >= 4) {
+                    continue; // a layer MuseScore does not have
+                }
+                xml.tag("Tracklist", { { "sTrack", trackToFile(static_cast<int>(it->first)) }, { "dstTrack", trackToFile(static_cast<int>(it->second)) } });
             }
         }
 
