@@ -158,6 +158,7 @@ static constexpr PropertyMetaData propertyList[] = {
     { Pid::USER_MODIFIED,                       P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, false, "",                                nullptr },
     { Pid::BEAM_POS,                            P_TYPE::PAIR_REAL,                 PropertyGroup::POSITION,   false, "",                                QT_TRANSLATE_NOOP("engraving/propertyName", "beam position") },
     { Pid::BEAM_MODE,                           P_TYPE::BEAM_MODE,                 PropertyGroup::APPEARANCE, true,  "BeamMode",                        QT_TRANSLATE_NOOP("engraving/propertyName", "beam mode") },
+    { Pid::BEAM_FROM_LAYER,                     P_TYPE::INT,                       PropertyGroup::APPEARANCE, true,  "beamFromLayer",                   QT_TRANSLATE_NOOP("engraving/propertyName", "beam start layer") },
     { Pid::BEAM_NO_SLOPE,                       P_TYPE::BOOL,                      PropertyGroup::APPEARANCE, true,  "noSlope",                         QT_TRANSLATE_NOOP("engraving/propertyName", "without slope") },
     { Pid::BEAM_CROSS_STAFF_MOVE,               P_TYPE::INT,                       PropertyGroup::APPEARANCE, true,  "crossStaffMove",                  QT_TRANSLATE_NOOP("engraving/propertyName", "beam staff move") },
     { Pid::USER_LEN,                            P_TYPE::SPATIUM,                   PropertyGroup::APPEARANCE, false, "userLen",                         QT_TRANSLATE_NOOP("engraving/propertyName", "length") },

@@ -125,7 +125,7 @@ bool ShadowNote::computeUp() const
         return true;
     }
 
-    if (score()->tick2measure(m_tick)->hasVoices(staffIdx()) || voice() != 0) {
+    if (!MScore::hiddenLayers && (score()->tick2measure(m_tick)->hasVoices(staffIdx()) || voice() != 0)) {
         return !(voice() & 1);
     } else {
         return m_lineIndex > (staffType ? staffType->middleLine() : 4);

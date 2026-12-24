@@ -1835,7 +1835,7 @@ void SingleLayout::layout(TrillSegment* item, const Context& ctx)
         trill->setCueNoteChord(ornament->cueNoteChord());
         ArticulationAnchor anchor = ornament->anchor();
         if (anchor == ArticulationAnchor::AUTO) {
-            trill->setPlacement(trill->track() % 2 ? PlacementV::BELOW : PlacementV::ABOVE);
+            trill->setPlacement(isDownTrack(trill->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
         } else {
             trill->setPlacement(anchor == ArticulationAnchor::TOP ? PlacementV::ABOVE : PlacementV::BELOW);
         }

@@ -22,6 +22,8 @@
 
 #include "groups.h"
 
+#include "hiddenlayers.h"
+
 #include <unordered_map>
 
 #include "chordrest.h"
@@ -152,7 +154,7 @@ BeamMode Groups::baseBeamMode(const ChordRest* cr, const ChordRest* prev)
         // if there is a hole between previous and current cr, break beam
         // exclude tuplets from this check; tick calculations can be unreliable
         // and they seem to be handled well anyhow
-        if (cr->voice() && prev && !prev->tuplet() && prev->endTick() < cr->tick()) {
+        if ((cr->voice() || hiddenlayers::enabled()) && prev && !prev->tuplet() && prev->endTick() < cr->tick()) {
             val = BeamMode::BEGIN;
         }
     }

@@ -33,6 +33,7 @@
 #include "dom/tremolosinglechord.h"
 #include "dom/chord.h"
 #include "dom/factory.h"
+#include "dom/hiddenlayers.h"
 #include "dom/measure.h"
 #include "dom/rest.h"
 #include "dom/score.h"
@@ -236,6 +237,12 @@ void BeamLayout::layout1(Beam* item, LayoutContext& ctx)
     ChordRest* firstNote = item->elements().front();
     Measure* measure = firstNote->measure();
     bool hasMultipleVoices = measure->hasVoices(firstNote->staffIdx(), item->tick(), item->ticks());
+    bool isUpperVoice = firstNote->track() % 2 == 0;
+    if (hiddenlayers::enabled()) {
+        const hiddenlayers::Side side = item->isGrace() ? hiddenlayers::Side::NONE : hiddenlayers::side(item);
+        hasMultipleVoices = side != hiddenlayers::Side::NONE && !item->findChordWithCustomStemDirection();
+        isUpperVoice = side != hiddenlayers::Side::DOWN;
+    }
     if (computeUpForMovedCross(item)) {
     } else if (item->direction() != DirectionV::AUTO) {
         item->setUp(item->direction() == DirectionV::UP);
@@ -245,13 +252,13 @@ void BeamLayout::layout1(Beam* item, LayoutContext& ctx)
         item->setUp(true);
     } else if (item->isGrace()) {
         if (hasMultipleVoices) {
-            item->setUp(firstNote->track() % 2 == 0);
+            item->setUp(isUpperVoice);
         } else {
             item->setUp(true);
         }
     } else if (item->notePositions().size()) {
         if (hasMultipleVoices) {
-            item->setUp(firstNote->track() % 2 == 0);
+            item->setUp(isUpperVoice);
         } else {
             if (const Chord* chord = item->findChordWithCustomStemDirection()) {
                 item->setUp(chord->stemDirection() == DirectionV::UP);
@@ -621,11 +628,50 @@ void BeamLayout::beamGraceNotes(LayoutContext& ctx, Chord* mainNote, bool after)
     }
 }
 
+void BeamLayout::updateBeamDirections(LayoutContext& ctx, const Measure* measure)
+{
+    std::set<Beam*> done;
+    for (const Segment& segment : measure->segments()) {
+        if (!segment.isChordRestType()) {
+            continue;
+        }
+        for (EngravingItem* item : segment.elist()) {
+            Beam* beam = item && item->isChordRest() ? toChordRest(item)->beam() : nullptr;
+            if (beam && beam->elements().size() > 1 && done.insert(beam).second) {
+                layout1(beam, ctx);
+            }
+        }
+    }
+}
+
 void BeamLayout::createBeams(LayoutContext& ctx, Measure* measure)
 {
     TRACEFUNC;
 
-    for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
+    // What can be beamed together: the notes of one voice, or with hidden layers, any notes that follow each other
+    std::vector<std::vector<ChordRest*> > streams;
+    if (hiddenlayers::enabled()) {
+        for (staff_idx_t staffIdx = 0; staffIdx < ctx.dom().nstaves(); ++staffIdx) {
+            for (std::vector<ChordRest*>& stream : hiddenlayers::beamStreams(measure, staffIdx)) {
+                streams.push_back(std::move(stream));
+            }
+        }
+    } else {
+        for (track_idx_t track = 0; track < ctx.dom().ntracks(); ++track) {
+            std::vector<ChordRest*> stream;
+            for (Segment* s = measure->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+                if (ChordRest* cr = s->cr(track)) {
+                    stream.push_back(cr);
+                }
+            }
+            if (!stream.empty()) {
+                streams.push_back(std::move(stream));
+            }
+        }
+    }
+
+    for (const std::vector<ChordRest*>& stream : streams) {
+        const track_idx_t track = stream.front()->track();
         const Staff* stf = ctx.dom().staff(track2staff(track));
 
         // don’t compute beams for invisible staves and tablature without stems
@@ -645,14 +691,9 @@ void BeamLayout::createBeams(LayoutContext& ctx, Measure* measure)
 
         beatSubdivision.clear();
         TimeSig* ts = stf->timeSig(measure->tick());
-        const SegmentType st = SegmentType::ChordRest;
         if (ts && ts->denominator() == 4) {
             Fraction stretch = ts->stretch();
-            for (Segment* s = measure->first(st); s; s = s->next(st)) {
-                ChordRest* mcr = toChordRest(s->element(track));
-                if (mcr == 0) {
-                    continue;
-                }
+            for (const ChordRest* mcr : stream) {
                 int beat = (mcr->rtick() * stretch).ticks() / Constants::DIVISION;
                 if (muse::contains(beatSubdivision, beat)) {
                     beatSubdivision[beat] = std::min(beatSubdivision[beat], mcr->durationType());
@@ -662,12 +703,7 @@ void BeamLayout::createBeams(LayoutContext& ctx, Measure* measure)
             }
         }
 
-        for (Segment* segment = measure->first(st); segment; segment = segment->next(st)) {
-            ChordRest* cr = segment->cr(track);
-            if (!cr) {
-                continue;
-            }
-
+        for (ChordRest* cr : stream) {
             if (cr->isChord()) {
                 Chord* chord = toChord(cr);
                 for (Chord* c : chord->graceNotes()) {
@@ -779,7 +815,7 @@ void BeamLayout::createBeams(LayoutContext& ctx, Measure* measure)
                     if (beam == 0 || beam->elements().front() != a1) {
                         beam = Factory::createBeam(ctx.mutDom().dummyParent()->system());
                         beam->setGenerated(true);
-                        beam->setTrack(track);
+                        beam->setTrack(a1->track());
                         a1->replaceBeam(beam);
                     }
                     cr->replaceBeam(beam);
@@ -792,7 +828,7 @@ void BeamLayout::createBeams(LayoutContext& ctx, Measure* measure)
         } else if (a1) {
             Fraction nextTick = a1->endTick();
             Measure* m = (nextTick >= measure->endTick() ? measure->nextMeasure() : measure);
-            ChordRest* nextCR = (m ? m->findChordRest(nextTick, track) : nullptr);
+            ChordRest* nextCR = (m ? m->findChordRest(nextTick, a1->track()) : nullptr);
             Beam* b = a1->beam();
             if (!(b && !b->elements().empty() && !b->hasAllRests() && b->elements().front() == a1 && nextCR
                   && beamModeMid(nextCR->beamMode()))) {

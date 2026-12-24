@@ -66,7 +66,7 @@ static const Color UNLINKED_ITEM_COLOR = "#FF9300";
 
 void EngravingConfiguration::init()
 {
-    static const Color DEFAULT_VOICE_COLORS[VOICES + 1] {
+    static const std::vector<Color> DEFAULT_VOICE_COLORS {
         "#0065BF",
         "#007F00",
         "#C53F00",
@@ -87,7 +87,7 @@ void EngravingConfiguration::init()
     for (voice_idx_t voice = 0; voice < VOICES; ++voice) {
         Settings::Key key("engraving", "engraving/colors/voice" + std::to_string(voice + 1));
 
-        settings()->setDefaultValue(key, Val(DEFAULT_VOICE_COLORS[voice].toQColor()));
+        settings()->setDefaultValue(key, Val(DEFAULT_VOICE_COLORS[voice % 4].toQColor()));
         settings()->setDescription(key, muse::qtrc("engraving", "Voice %1 color").arg(voice + 1).toStdString());
         settings()->setCanBeManuallyEdited(key, true);
         settings()->valueChanged(key).onReceive(this, [this, voice](const Val& val) {
@@ -101,7 +101,7 @@ void EngravingConfiguration::init()
     }
 
     static constexpr int ALL_VOICES_IDX = VOICES;
-    settings()->setDefaultValue(ALL_VOICES_COLOR, Val(DEFAULT_VOICE_COLORS[ALL_VOICES_IDX].toQColor()));
+    settings()->setDefaultValue(ALL_VOICES_COLOR, Val(DEFAULT_VOICE_COLORS.back().toQColor()));
     settings()->setDescription(ALL_VOICES_COLOR, muse::trc("engraving", "All voices color"));
     settings()->setCanBeManuallyEdited(ALL_VOICES_COLOR, true);
     settings()->valueChanged(ALL_VOICES_COLOR).onReceive(this, [&](const Val& val) {
@@ -312,6 +312,9 @@ double EngravingConfiguration::guiScaling() const
 
 Color EngravingConfiguration::selectionColor(voice_idx_t voice, bool itemVisible, bool itemIsUnlinkedFromScore) const
 {
+    if (MScore::hiddenLayers && voice < VOICES) {
+        voice = 0; // colors would show which layer a note is in
+    }
     Color color = itemIsUnlinkedFromScore ? unlinkedColor() : VOICE_COLORS[voice].color;
 
     if (itemVisible) {

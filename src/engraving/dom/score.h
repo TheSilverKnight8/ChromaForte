@@ -206,6 +206,7 @@ struct Position {
     int line = 0;
     int fret = INVALID_FRET_INDEX;
     PointF pos;
+    Fraction tick = Fraction(-1, 1); // set when the position is between segments (hidden layers)
 };
 
 enum class PlayMode : char {
@@ -398,6 +399,7 @@ public:
     void cmdAddBraces();
     void cmdAddFret(int fret);
     void cmdSetBeamMode(BeamMode);
+    bool joinSelectedWithBeams();
     void cmdRemovePart(Part*);
     void cmdAddTie(bool addToChord = false);
     Tie* cmdToggleTie();
@@ -594,6 +596,7 @@ public:
 
     void startCmd(const TranslatableString& actionName);             // start undoable command
     void endCmd(bool rollback = false, bool layoutAllParts = false); // end undoable command
+    void updateRestsInChangedMeasures();
     void update() { update(true); }
     void lockUpdates(bool locked);
     void undoRedo(bool undo, EditData*);
@@ -1130,6 +1133,7 @@ private:
     bool tryExtendSingleSelectionToRange(EngravingItem* e, staff_idx_t staffIdx);
 
     muse::Ret putNote(const Position&, bool replace);
+    track_idx_t trackForInput(staff_idx_t staffIdx, const Fraction& tick, bool replace) const;
     void handleOverlappingChordRest(InputState& inputState);
 
     void resetTempo();

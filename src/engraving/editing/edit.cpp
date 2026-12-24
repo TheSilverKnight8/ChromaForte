@@ -48,6 +48,7 @@
 #include "../dom/hairpin.h"
 #include "../dom/hammeronpulloff.h"
 #include "../dom/harmony.h"
+#include "../dom/hiddenlayers.h"
 #include "../dom/harppedaldiagram.h"
 #include "../dom/hook.h"
 #include "../dom/instrchange.h"
@@ -1937,7 +1938,8 @@ void Score::regroupNotesAndRests(const Fraction& startTick, const Fraction& endT
                         cr = toChordRest(segment->element(tr));
                         if (cr == 0) {
                             if (tr % VOICES) {
-                                cr = addRest(segment, tr, TDuration(DurationType::V_MEASURE), 0);
+                                expandVoice(segment, tr); // up to the next note of this voice
+                                cr = toChordRest(segment->element(tr));
                             } else {
                                 break;
                             }
@@ -2435,11 +2437,45 @@ void Score::addNoteLine()
 
 void Score::cmdSetBeamMode(BeamMode mode)
 {
+    if (hiddenlayers::enabled() && mode == BeamMode::MID && joinSelectedWithBeams()) {
+        return;
+    }
+
     for (ChordRest* cr : getSelectedChordRests()) {
         if (cr) {
             cr->undoChangeProperty(Pid::BEAM_MODE, mode);
+            cr->undoChangeProperty(Pid::BEAM_FROM_LAYER, -1);
         }
     }
+}
+
+//! Hidden layers: joins the selected notes of each measure and staff to each other, whatever layers they are in.
+//! Returns false when there are no two notes to join, so that a single note is joined to the one before it.
+bool Score::joinSelectedWithBeams()
+{
+    std::vector<ChordRest*> selected;
+    for (ChordRest* cr : getSelectedChordRests()) {
+        if (cr && cr->isChord() && !cr->isGrace() && cr->durationType().hooks() > 0) {
+            selected.push_back(cr);
+        }
+    }
+    std::sort(selected.begin(), selected.end(), [](const ChordRest* a, const ChordRest* b) {
+        return a->staffIdx() != b->staffIdx() ? a->staffIdx() < b->staffIdx()
+               : a->tick() != b->tick() ? a->tick() < b->tick() : a->track() < b->track();
+    });
+
+    bool joined = false;
+    for (size_t i = 1; i < selected.size(); ++i) {
+        ChordRest* before = selected[i - 1];
+        ChordRest* cr = selected[i];
+        if (before->staffIdx() != cr->staffIdx() || before->measure() != cr->measure() || before->tick() == cr->tick()) {
+            continue;
+        }
+        cr->undoChangeProperty(Pid::BEAM_FROM_LAYER, static_cast<int>(before->voice()));
+        cr->undoChangeProperty(Pid::BEAM_MODE, BeamMode::MID);
+        joined = true;
+    }
+    return joined;
 }
 
 //---------------------------------------------------------
@@ -7469,7 +7505,7 @@ void Score::undoAddCR(ChordRest* cr, Measure* measure, const Fraction& tick)
             tupletAbove = tupletAbove->tuplet();
         }
 
-        if (newcr->isRest() && (toRest(newcr)->isGap()) && !(toRest(newcr)->track() % VOICES)) {
+        if (newcr->isRest() && (toRest(newcr)->isGap()) && !(toRest(newcr)->track() % VOICES) && !hiddenlayers::enabled()) {
             toRest(newcr)->setGap(false);
         }
 

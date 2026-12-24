@@ -32,6 +32,7 @@
 namespace mu::engraving {
 bool MScore::debugMode = false;
 bool MScore::testMode = false;
+bool MScore::hiddenLayers = true;
 bool MScore::testWriteStyleToScore = true;
 
 bool MScore::noHorizontalStretch = false;

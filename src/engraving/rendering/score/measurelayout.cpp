@@ -24,6 +24,7 @@
 #include "measurelayout.h"
 
 #include "dom/ambitus.h"
+#include "dom/hiddenlayers.h"
 #include "dom/barline.h"
 #include "dom/beam.h"
 #include "dom/factory.h"
@@ -1039,6 +1040,17 @@ void MeasureLayout::layoutMeasure(MeasureBase* currentMB, LayoutContext& ctx)
     }
 
     BeamLayout::createBeams(ctx, measure);
+
+    if (hiddenlayers::enabled()) {
+        // Stems depend on the beams of the other notes on the staff, and those are only known now
+        BeamLayout::updateBeamDirections(ctx, measure);
+        for (const Segment& segment : measure->segments()) {
+            if (segment.isJustType(SegmentType::ChordRest)) {
+                SegmentLayout::computeChordsUp(segment, 0, ctx.dom().ntracks(), ctx);
+                SegmentLayout::layoutChordsStem(segment, 0, ctx.dom().ntracks(), ctx);
+            }
+        }
+    }
 
     /* HACK: The real beam layout is computed at much later stage (you can't do the beams until you know
      * horizontal spacing). However, horizontal spacing needs to know stems extensions to avoid collision

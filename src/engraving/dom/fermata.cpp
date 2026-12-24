@@ -190,7 +190,7 @@ PropertyValue Fermata::propertyDefault(Pid propertyId) const
 {
     switch (propertyId) {
     case Pid::PLACEMENT:
-        return track() & 1 ? PlacementV::BELOW : PlacementV::ABOVE;
+        return isDownTrack(track()) ? PlacementV::BELOW : PlacementV::ABOVE;
     case Pid::TIME_STRETCH:
         switch (fermataType()) {
         case FermataType::VeryShort:

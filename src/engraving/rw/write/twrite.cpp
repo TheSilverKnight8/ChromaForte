@@ -566,7 +566,7 @@ void TWrite::writeItemProperties(const EngravingItem* item, XmlWriter& xml, Writ
         // Writing track number for beams and tuplets is redundant as it is calculated
         // during layout.
         int t = static_cast<int>(item->track()) + ctx.trackDiff();
-        xml.tag("track", t);
+        xml.tag("track", trackToFile(t));
     }
 
     for (Pid pid : { Pid::OFFSET, Pid::COLOR, Pid::VISIBLE, Pid::Z }) {
@@ -1101,6 +1101,9 @@ void TWrite::writeProperties(const ChordRest* item, XmlWriter& xml, WriteContext
     //
     if ((item->isRest() && item->beamMode() != BeamMode::NONE) || (item->isChord() && item->beamMode() != BeamMode::AUTO)) {
         xml.tag("BeamMode", TConv::toXml(item->beamMode()));
+    }
+    if (item->beamFromLayer() >= 0) {
+        xml.tag("beamFromLayer", item->beamFromLayer());
     }
     writeProperty(item, xml, Pid::SMALL);
     if (item->actualDurationType().dots()) {

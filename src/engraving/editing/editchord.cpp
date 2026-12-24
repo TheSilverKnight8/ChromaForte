@@ -277,6 +277,14 @@ void EditChord::doRemoveAllNoteParentheses(Chord* chord, Parenthesis* leftParen)
 //   ChangeChordStaffMove
 //---------------------------------------------------------
 
+void ChangeRestGap::flip(EditData*)
+{
+    const bool gap = m_rest->isGap();
+    m_rest->setGap(m_gap);
+    m_rest->triggerLayout();
+    m_gap = gap;
+}
+
 void ChangeChordStaffMove::flip(EditData*)
 {
     int v = chordRest->staffMove();

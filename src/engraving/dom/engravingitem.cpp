@@ -1400,7 +1400,7 @@ void EngravingItem::setPlacementBasedOnVoiceAssignment(DirectionV styledDirectio
                 newPlacement = PlacementV::BELOW;
             }
         } else {
-            newPlacement = voice() % 2 ? PlacementV::BELOW : PlacementV::ABOVE;
+            newPlacement = isDownTrack(track()) ? PlacementV::BELOW : PlacementV::ABOVE;
         }
     }
 

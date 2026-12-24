@@ -50,6 +50,7 @@
 #include "../dom/guitarbend.h"
 #include "../dom/hairpin.h"
 #include "../dom/harmony.h"
+#include "../dom/hiddenlayers.h"
 #include "../dom/key.h"
 #include "../dom/laissezvib.h"
 #include "../dom/layoutbreak.h"
@@ -403,6 +404,28 @@ void Score::undoRedo(bool undo, EditData* ed)
 ///   and (always) updating the redraw area.
 //---------------------------------------------------------
 
+//! Hidden layers: after every change, make the rests follow the rule again. Part of the same undo step.
+void Score::updateRestsInChangedMeasures()
+{
+    if (!hiddenlayers::enabled() || undoStack()->activeCommand()->empty()) {
+        return;
+    }
+
+    const CmdState& cs = cmdState();
+    if (cs.startTick().negative()) {
+        return;
+    }
+    const Fraction startTick = cs.startTick();
+    const Fraction endTick = cs.endTick();
+    for (Measure* m = tick2measure(startTick); m && m->tick() <= endTick; m = m->nextMeasure()) {
+        for (staff_idx_t staffIdx = 0; staffIdx < nstaves(); ++staffIdx) {
+            if (!staff(staffIdx)->isDrumStaff(m->tick()) && !staff(staffIdx)->isTabStaff(m->tick())) {
+                hiddenlayers::updateRests(m, staffIdx);
+            }
+        }
+    }
+}
+
 void Score::endCmd(bool rollback, bool layoutAllParts)
 {
     if (undoStack()->isLocked()) {
@@ -421,6 +444,8 @@ void Score::endCmd(bool rollback, bool layoutAllParts)
 
     if (rollback) {
         undoStack()->activeCommand()->unwind();
+    } else {
+        updateRestsInChangedMeasures();
     }
 
     update(false, layoutAllParts);
@@ -1217,7 +1242,9 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
         tuplet = cr && cr->tuplet() ? cr->tuplet() : nullptr;
         if (!cr) {
             if (track % VOICES) {
-                cr = addRest(segment, track, TDuration(DurationType::V_MEASURE), 0);
+                // fills up to the next note of this voice, so that note is not replaced
+                expandVoice(segment, track);
+                cr = toChordRest(segment->element(track));
             } else {
                 LOGD("no rest in voice 0");
                 break;
@@ -1311,12 +1338,12 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
         ChordRest* cr = toChordRest(seg->element(track));
         Fraction timeStretch = stf->timeStretch(seg->tick());
         if (!cr) {
-            if (seg->tick() < nextTick) {
-                continue;
-            }
             Segment* seg1 = seg->next(SegmentType::ChordRest);
             Fraction tick2 = seg1 ? seg1->tick() : seg->measure()->endTick();
-            Fraction td(tick2 - seg->tick());
+            if (tick2 <= nextTick) {
+                continue;
+            }
+            Fraction td(tick2 - nextTick); // the last note may have ended between two segments
             td /= actualTicks(Fraction(1, 1), tuplet, timeStretch);
             if (td > sd) {
                 td = sd;
@@ -1341,6 +1368,7 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
             if (sd.isZero()) {
                 break;
             }
+            nextTick = seg->tick(); // the gap is counted now
         }
         //
         // limit to tuplet level
@@ -1434,6 +1462,14 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
         accumulated += td;
         sd          -= td;
         if (sd.isZero()) {
+            break;
+        }
+
+        if (!tuplet && nextTick < measure->endTick() && !seg->next(SegmentType::ChordRest)) {
+            // nothing starts anymore in this measure: the rest of it is a gap
+            const Fraction gap = std::min((measure->endTick() - nextTick) / actualTicks(Fraction(1, 1), tuplet, timeStretch), sd);
+            accumulated += gap;
+            sd -= gap;
             break;
         }
     }
@@ -4579,7 +4615,8 @@ static Segment* setChord(Score* score, Segment* segment, track_idx_t track, cons
 
         if (!cr) {
             if (track % VOICES) {
-                cr = score->addRest(segment, track, TDuration(DurationType::V_MEASURE), 0);
+                score->expandVoice(segment, track); // up to the next note of this voice
+                cr = toChordRest(segment->element(track));
             } else {
                 LOGD("no rest in voice 0");
                 break;

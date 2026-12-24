@@ -303,12 +303,21 @@ private:
 
     StaffTypeList m_staffTypeList;
 
+    static constexpr std::array<bool, VOICES> allVoices()
+    {
+        std::array<bool, VOICES> all {};
+        for (bool& voice : all) {
+            voice = true;
+        }
+        return all;
+    }
+
     std::map<int, int> m_channelList[VOICES];
     std::map<int, SwingParameters> m_swingMap;
     std::map<int, CapoParams> m_capoMap;
     std::map<int, int> m_pitchOffsetMap;
-    bool m_playbackVoice[VOICES] { true, true, true, true };
-    std::array<bool, VOICES> m_visibilityVoices { true, true, true, true };
+    std::array<bool, VOICES> m_playbackVoice = allVoices();
+    std::array<bool, VOICES> m_visibilityVoices = allVoices();
 
     bool m_reflectTranspositionInLinkedTab = true;
 

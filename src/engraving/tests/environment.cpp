@@ -49,6 +49,7 @@ static muse::testing::SuiteEnvironment engraving_se(
 
     mu::engraving::MScore::testMode = true;
     mu::engraving::MScore::noGui = true;
+    mu::engraving::MScore::hiddenLayers = false; // these are MuseScore's tests; hiddenlayers_tests.cpp turns it on
 
     mu::engraving::loadInstrumentTemplates(":/engraving/instruments/instruments.xml");
 

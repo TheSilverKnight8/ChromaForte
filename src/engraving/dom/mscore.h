@@ -27,7 +27,7 @@
 #include "engraving/types/types.h"
 
 namespace mu::engraving {
-static constexpr size_t VOICES = 4;
+static constexpr size_t VOICES = 16; // layers per staff in Chromaforte (MuseScore has 4), see hiddenlayers.h
 
 inline constexpr track_idx_t staff2track(staff_idx_t staffIdx, voice_idx_t voiceIdx = 0)
 {
@@ -217,6 +217,7 @@ public:
 // #endif
     static bool debugMode;
     static bool testMode;
+    static bool hiddenLayers; // the app picks voices by itself and never shows them, see hiddenlayers.h
     static bool testWriteStyleToScore;
 
     static bool saveTemplateMode;
@@ -235,4 +236,32 @@ public:
 
     static std::string errorToString(MsError err);
 };
+
+//! Whether things attached to this track go below the staff. With hidden layers that never depends on the layer.
+inline bool isDownTrack(track_idx_t track)
+{
+    return !MScore::hiddenLayers && (track & 1);
+}
+
+//! Track numbers in files. MuseScore counts four voices for each staff there, and so does Chromaforte,
+//! to read and write the same files. Layers after the fourth do not exist in MuseScore, so they get their own range.
+inline int trackToFile(int track)
+{
+    constexpr int voices = static_cast<int>(VOICES);
+    if (track < 0) {
+        return track;
+    }
+    const int voice = track % voices;
+    return track / voices * 4 + voice % 4 + voice / 4 * 0x10000;
+}
+
+inline int trackFromFile(int track)
+{
+    constexpr int voices = static_cast<int>(VOICES);
+    if (track < 0) {
+        return track;
+    }
+    const int inRange = track % 0x10000;
+    return inRange / 4 * voices + inRange % 4 + track / 0x10000 * 4;
+}
 } // namespace mu::engraving

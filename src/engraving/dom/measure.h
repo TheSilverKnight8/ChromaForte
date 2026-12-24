@@ -48,6 +48,11 @@ class MeasureWrite;
 }
 
 namespace mu::engraving {
+class Measure;
+namespace hiddenlayers {
+void updateRests(Measure* measure, staff_idx_t staffIdx);
+}
+
 class AccidentalState;
 class Chord;
 class ChordRest;
@@ -383,6 +388,7 @@ private:
     void push_back(Segment* e);
     void push_front(Segment* e);
 
+    friend void hiddenlayers::updateRests(Measure*, staff_idx_t);
     void fillGap(const Fraction& pos, const Fraction& len, track_idx_t track, const Fraction& stretch, bool useGapRests = true);
 
     MStaff* mstaff(staff_idx_t staffIndex) const;

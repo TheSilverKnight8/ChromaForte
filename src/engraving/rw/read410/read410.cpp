@@ -239,8 +239,8 @@ bool Read410::readScoreTag(Score* score, XmlReader& e, ReadContext& ctx)
         } else if (e.name() == "Tracklist") {
             int strack = e.intAttribute("sTrack",   -1);
             int dtrack = e.intAttribute("dstTrack", -1);
-            if (strack != -1 && dtrack != -1) {
-                ctx.tracks().insert({ strack, dtrack });
+            if (strack != -1 && dtrack != -1 && !MScore::hiddenLayers) { // parts always show every layer
+                ctx.tracks().insert({ trackFromFile(strack), trackFromFile(dtrack) });
             }
             e.skipCurrentElement();
         } else if (tag == "Score") {
@@ -883,7 +883,7 @@ void Read410::pasteSymbols(XmlReader& e, ChordRest* dst)
             const AsciiStringView tag(e.name());
 
             if (tag == "trackOffset") {
-                destTrack = startTrack + e.readInt();
+                destTrack = startTrack + trackFromFile(e.readInt());
                 currSegm  = startSegm;
             } else if (tag == "tickOffset") {
                 destTick = startTick + Fraction::fromTicks(e.readInt());
