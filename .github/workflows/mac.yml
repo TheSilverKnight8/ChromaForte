@@ -13,8 +13,9 @@ on:
 permissions:
   contents: write # to add the finished app to the Releases page
 
+# A newer Mac build replaces one that is still running. Any other push has a group of its own, so it stops nothing.
 concurrency:
-  group: mac-build
+  group: mac-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mac build]')) && 'build' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
