@@ -186,14 +186,15 @@ Note* Score::addPitch(NoteVal& nval, bool addFlag, InputState* externalInputStat
         return addPitchToChord(nval, toChord(c), externalInputState);
     }
 
-    if (hiddenlayers::enabled() && !is.drumset() && is.segment()
-        && !(is.cr() && (is.cr()->isChord() || is.cr()->tuplet()))) {
-        // No note to replace: the first layer that is free for the whole note
+    if (is.isValid() && !is.usingNoteEntryMethod(NoteEntryMethod::REPITCH)
+        && hiddenlayers::appliesTo(this, is.staffIdx(), is.tick())) {
+        // Replaces a note of the same length. Otherwise the first layer that is free for the whole note.
+        hiddenlayers::prepareInput(is);
         const track_idx_t newTrack = hiddenlayers::trackForNewNote(this, is.staffIdx(), is.tick(), is.duration().fraction());
-        const EngravingItem* there = newTrack == muse::nidx ? nullptr : is.segment()->element(newTrack);
-        if (newTrack != muse::nidx && !(there && there->isChord())) {
-            is.setTrack(newTrack);
+        if (newTrack == muse::nidx) {
+            return nullptr;
         }
+        is.setTrack(newTrack);
     }
 
     expandVoice(is.segment(), is.track());
@@ -371,15 +372,31 @@ Ret Score::putNote(const PointF& pos, bool replace, bool insert)
 }
 
 //! Hidden layers: the track for what is about to be entered
-track_idx_t Score::trackForInput(staff_idx_t staffIdx, const Fraction& tick, bool replace) const
+track_idx_t Score::trackForInput(staff_idx_t staffIdx, const Fraction& tick, int line, bool replace) const
 {
     if (m_is.rest() || replace) {
-        // Rests, and notes that replace one, go where the note is that starts here
+        // Rests, and notes that replace one, go where a note starts here: the one of the same length, or else the closest
         const Segment* segment = tick2segment(tick, false, SegmentType::ChordRest);
+        if (const Chord* chord = hiddenlayers::chordOfLength(segment, staffIdx, m_is.duration().fraction())) {
+            return chord->track();
+        }
+        track_idx_t closest = muse::nidx;
+        int closestDistance = 0;
         for (track_idx_t track = staff2track(staffIdx); segment && track < staff2track(staffIdx + 1); ++track) {
-            if (segment->element(track) && segment->element(track)->isChord()) {
-                return track;
+            const EngravingItem* e = segment->element(track);
+            if (!e || !e->isChord()) {
+                continue;
             }
+            for (const Note* note : toChord(e)->notes()) {
+                const int distance = std::abs(note->line() - line);
+                if (closest == muse::nidx || distance < closestDistance) {
+                    closest = track;
+                    closestDistance = distance;
+                }
+            }
+        }
+        if (closest != muse::nidx) {
+            return closest;
         }
         if (m_is.rest()) {
             return staff2track(staffIdx);
@@ -388,18 +405,20 @@ track_idx_t Score::trackForInput(staff_idx_t staffIdx, const Fraction& tick, boo
     return hiddenlayers::trackForNewNote(this, staffIdx, tick, m_is.duration().fraction());
 }
 
-Ret Score::putNote(const Position& p, bool replace)
+Ret Score::putNote(const Position& position, bool replace)
 {
+    Position p = position;
     Staff* st   = staff(p.staffIdx);
     Segment* s  = p.segment;
 
     if (hiddenlayers::enabled() && !st->isTabStaff(s->tick()) && !st->isDrumStaff(s->tick())) {
         const Fraction tick = p.tick.negative() ? s->tick() : p.tick;
-        const track_idx_t track = trackForInput(p.staffIdx, tick, replace);
+        const track_idx_t track = trackForInput(p.staffIdx, tick, p.line, replace);
         if (track == muse::nidx) {
             return make_ret(Ret::Code::UnknownError);
         }
         s = s->measure()->undoGetSegment(SegmentType::ChordRest, tick);
+        p.segment = s;
         m_is.setTrack(track);
     } else {
         m_is.setTrack(p.staffIdx * VOICES + m_is.voice());
@@ -482,7 +501,8 @@ Ret Score::putNote(const Position& p, bool replace)
     };
 
     bool addToChord = false;
-    bool shouldAddAsTied = checkTied();
+    // Hidden layers: a note of another length joins no chord, tied or not
+    bool shouldAddAsTied = checkTied() && !hiddenlayers::appliesTo(this, p.staffIdx, s->tick());
 
     if (cr) {
         // retrieve total duration of current chord

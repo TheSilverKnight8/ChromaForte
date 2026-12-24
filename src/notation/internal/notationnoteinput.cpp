@@ -24,6 +24,7 @@
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/drumset.h"
+#include "engraving/dom/hiddenlayers.h"
 #include "engraving/dom/input.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/mscore.h"
@@ -197,7 +198,7 @@ EngravingItem* NotationNoteInput::resolveNoteInputStartPosition() const
 
             const ChordRest* lastSelected = score()->selection().currentCR();
 
-            if (lastSelected && lastSelected->voice()) {
+            if (lastSelected && lastSelected->voice() && !mu::engraving::hiddenlayers::enabled()) {
                 // if last selected CR was not in voice 1,
                 // find CR in voice 1 instead
                 track_idx_t track = mu::engraving::trackZeroVoice(lastSelected->track());
@@ -213,7 +214,7 @@ EngravingItem* NotationNoteInput::resolveNoteInputStartPosition() const
                 // but stop if we find the last selected CR
                 ElementType et = e->type();
                 if (et == ElementType::NOTE || et == ElementType::REST) {
-                    if (e->voice()) {
+                    if (e->voice() && !mu::engraving::hiddenlayers::enabled()) {
                         continue;
                     }
                     ChordRest* cr;
@@ -463,7 +464,7 @@ void NotationNoteInput::addNote(const NoteInputParams& params, NoteAddingMode ad
     notifyAboutStateChanged();
 
     m_interaction->checkAndShowError();
-    m_interaction->showItem(state().cr());
+    m_interaction->showItem(state().cr() ? state().cr() : score()->selection().cr());
 }
 
 void NotationNoteInput::padNote(const Pad& pad)
@@ -706,6 +707,7 @@ void NotationNoteInput::addTuplet(const TupletOptions& options)
     const mu::engraving::InputState& inputState = score()->inputState();
 
     startEdit(TranslatableString("undoableAction", "Add tuplet"));
+    score()->prepareTupletInput();
     score()->expandVoice();
     mu::engraving::ChordRest* chordRest = inputState.cr();
     if (chordRest) {
@@ -783,6 +785,10 @@ muse::RectF NotationNoteInput::cursorRect() const
 
     const RectF segmentContentRect = ::segmentContentRect(segment, track);
     double x = segmentContentRect.x() + segment->pagePos().x();
+    if (!inputState.offset().isZero()) {
+        // Hidden layers: the cursor stands between two segments
+        x = segment->pagePos().x() - segment->x() + mu::engraving::hiddenlayers::tickX(segment->measure(), inputState.tick());
+    }
 
     const mu::engraving::Millimetre barNoteDist = score()->style().styleMM(mu::engraving::Sid::barNoteDistance);
     if (segment->x() < barNoteDist) {

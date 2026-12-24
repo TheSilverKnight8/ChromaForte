@@ -441,6 +441,7 @@ public:
     void removeChordRest(ChordRest* cr, bool clearSegment);
     ChordRest* nextMeasure(ChordRest* element, bool selectBehavior = false, bool mmRest = false);
     ChordRest* prevMeasure(ChordRest* element, bool mmRest = false);
+    EngravingItem* moveInputCursor(bool forward);
     ChordRest* upStaff(ChordRest* cr);
     ChordRest* downStaff(ChordRest* cr);
     void cmdPadNoteIncreaseTAB();
@@ -879,6 +880,7 @@ public:
     FiguredBass* addFiguredBass();
     void expandVoice(Segment* s, track_idx_t track);
     void expandVoice();
+    void prepareTupletInput();
 
     EngravingItem* selectMove(const String& cmd);
     EngravingItem* move(const String& cmd);
@@ -1133,7 +1135,7 @@ private:
     bool tryExtendSingleSelectionToRange(EngravingItem* e, staff_idx_t staffIdx);
 
     muse::Ret putNote(const Position&, bool replace);
-    track_idx_t trackForInput(staff_idx_t staffIdx, const Fraction& tick, bool replace) const;
+    track_idx_t trackForInput(staff_idx_t staffIdx, const Fraction& tick, int line, bool replace) const;
     void handleOverlappingChordRest(InputState& inputState);
 
     void resetTempo();

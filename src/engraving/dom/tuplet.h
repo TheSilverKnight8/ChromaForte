@@ -30,6 +30,7 @@
 namespace mu::engraving {
 class Text;
 class Spanner;
+class UndoCommand;
 
 enum class TupletNumberType : unsigned char {
     SHOW_NUMBER, SHOW_RELATION, NO_TEXT
@@ -164,7 +165,12 @@ public:
     EngravingItem* nextElement() override;
     EngravingItem* prevElement() override;
 
+    //! The last undo command that removed this tuplet. That command deletes it, if it is not used again.
+    const UndoCommand* removedBy() const { return m_removedBy; }
+    void setRemovedBy(const UndoCommand* command) { m_removedBy = command; }
+
 private:
+    const UndoCommand* m_removedBy = nullptr;
 
     friend class DurationElement;
 

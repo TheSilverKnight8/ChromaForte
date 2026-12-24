@@ -1115,29 +1115,6 @@ static Segment* getNextValidInputSegment(Segment* segment, track_idx_t track, vo
     return segment;
 }
 
-static Segment* segmentAtOrBefore(const Measure* measure, const Fraction& tick)
-{
-    Segment* result = nullptr;
-    for (Segment* s = measure->first(SegmentType::ChordRest); s && s->tick() <= tick; s = s->next(SegmentType::ChordRest)) {
-        result = s;
-    }
-    return result;
-}
-
-//! Where a tick is in the measure, also when nothing starts there yet
-static double inputTickX(const Measure* measure, const Fraction& tick)
-{
-    const Segment* before = segmentAtOrBefore(measure, tick);
-    if (!before || before->tick() == tick) {
-        return before ? before->x() : 0.0;
-    }
-    const Segment* after = before->next(SegmentType::ChordRest);
-    const Fraction endTick = after ? after->tick() : measure->endTick();
-    const double endX = after ? after->x() : measure->ldata()->bbox().width();
-    const double part = (tick - before->tick()).toDouble() / (endTick - before->tick()).toDouble();
-    return before->x() + (endX - before->x()) * part;
-}
-
 //---------------------------------------------------------
 //   getPosition
 //    return true if valid position found
@@ -1243,11 +1220,11 @@ bool Score::getPosition(Position* pos, const PointF& p, voice_idx_t voice) const
         // The voice does not matter here: notes can go wherever a rest shows or a note is sounding
         const std::vector<Fraction> ticks = hiddenlayers::inputTicks(measure, pos->staffIdx, m_is.snapTicks());
         for (size_t i = 0; i < ticks.size(); ++i) {
-            const double x1 = inputTickX(measure, ticks[i]);
-            if (i + 1 < ticks.size() && x >= (x1 + inputTickX(measure, ticks[i + 1])) * .5) {
+            const double x1 = hiddenlayers::tickX(measure, ticks[i]);
+            if (i + 1 < ticks.size() && x >= (x1 + hiddenlayers::tickX(measure, ticks[i + 1])) * .5) {
                 continue;
             }
-            segment = segmentAtOrBefore(measure, ticks[i]);
+            segment = hiddenlayers::segmentAtOrBefore(measure, ticks[i]);
             pos->segment = segment;
             if (segment && segment->tick() != ticks[i]) {
                 pos->tick = ticks[i];

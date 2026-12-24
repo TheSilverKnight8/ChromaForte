@@ -28,8 +28,11 @@ namespace mu::engraving {
 class Beam;
 class Chord;
 class ChordRest;
+class EngravingItem;
+class InputState;
 class Measure;
 class Score;
+class Segment;
 
 //! Hidden layers: the user never sees, picks or manages voices (SPEC.md, section 3).
 //!
@@ -50,6 +53,9 @@ enum class Side : unsigned char {
 };
 
 bool enabled();
+
+//! Whether the app picks the layers on this staff. Drum and tablature staves work as in MuseScore.
+bool appliesTo(const Score* score, staff_idx_t staffIdx, const Fraction& tick);
 
 // --- Layout ---
 
@@ -74,12 +80,40 @@ bool isSounding(const Measure* measure, staff_idx_t staffIdx, const Fraction& ti
 //! Where a note can be placed: rests and notes as in MuseScore, and every snap position while a note is sounding
 std::vector<Fraction> inputTicks(const Measure* measure, staff_idx_t staffIdx, const Fraction& snap);
 
+//! Where a time is in the measure, also when nothing starts there yet
+double tickX(const Measure* measure, const Fraction& tick);
+Segment* segmentAtOrBefore(const Measure* measure, const Fraction& tick);
+
+//! The chord of this length that starts here, or nullptr
+Chord* chordOfLength(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks);
+
+//! Whether something can start at this time only in a tuplet
+bool isTupletTick(const Measure* measure, const Fraction& tick);
+
 //! The track a new note goes to, or nidx if all layers are taken
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks);
+
+//! Puts the input cursor at a time, also when nothing starts there yet
+void setInputTick(InputState& is, const Score* score, const Fraction& tick);
+//! Before something is entered: gives the place of the cursor a segment
+void prepareInput(InputState& is);
+//! The place the cursor goes to with the arrow keys: the same places as with the mouse. Negative when there is none.
+Fraction nextInputTick(const InputState& is, const Score* score, bool forward);
+
+// --- Moving through the score with the keyboard ---
+
+//! What shows on the staff and starts here, whatever layer it is in: the one closest in pitch to where the user was
+ChordRest* closest(const Segment* segment, staff_idx_t staffIdx, const ChordRest* from);
+//! The same, or what is sounding there when this is a rest that does not show
+ChordRest* shown(ChordRest* cr);
+//! The next note up or down among everything that sounds at this time, going on to the next staff
+EngravingItem* neighbour(EngravingItem* item, bool up);
 
 // --- Rests ---
 
 //! Makes the rests of one staff follow the rule: a rest shows only where no note is sounding. Undoable.
 void updateRests(Measure* measure, staff_idx_t staffIdx);
+//! The whole score, for scores that were not made in Chromaforte
+void updateRests(Score* score);
 }
 }

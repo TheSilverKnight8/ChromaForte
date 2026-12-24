@@ -4636,6 +4636,29 @@ void Score::enterRest(const TDuration& d, InputState* externalInputState)
 {
     InputState& is = externalInputState ? (*externalInputState) : m_is;
 
+    const bool anyLayer = !externalInputState && is.isValid() && hiddenlayers::appliesTo(this, is.staffIdx(), is.tick());
+    if (anyLayer && hiddenlayers::isTupletTick(tick2measure(is.tick()), is.tick())) {
+        // In the middle of a tuplet, which can be in another layer: the rest belongs to the tuplet
+        const track_idx_t tupletTrack = hiddenlayers::trackForNewNote(this, is.staffIdx(), is.tick(), d.fraction());
+        if (tupletTrack != muse::nidx) {
+            is.setTrack(tupletTrack);
+        }
+    }
+    if (anyLayer && !(is.cr() && is.cr()->tuplet())) {
+        const Measure* measure = tick2measure(is.tick());
+        const Chord* chord = is.offset().isZero() ? hiddenlayers::chordOfLength(is.segment(), is.staffIdx(), d.fraction()) : nullptr;
+        if (!chord && hiddenlayers::isSounding(measure, is.staffIdx(), is.tick())) {
+            // A rest would not show here. The cursor moves on by its length.
+            hiddenlayers::setInputTick(is, this, is.tick() + d.fraction());
+            if (is.usingNoteEntryMethod(NoteEntryMethod::BY_NOTE_NAME)) {
+                is.setRest(false);
+            }
+            return;
+        }
+        is.setTrack(chord ? chord->track() : staff2track(is.staffIdx()));
+        hiddenlayers::prepareInput(is);
+    }
+
     expandVoice(is.segment(), is.track());
 
     if (!is.cr()) {
@@ -4648,7 +4671,11 @@ void Score::enterRest(const TDuration& d, InputState* externalInputState)
     setNoteRest(is.segment(), track, nval,
                 d.fraction(), DirectionV::AUTO, /* forceAccidental */ false, is.articulationIds(), /* rhythmic */ false,
                 externalInputState);
-    is.moveToNextInputPos();
+    if (!externalInputState && !(is.cr() && is.cr()->tuplet()) && hiddenlayers::appliesTo(this, is.staffIdx(), is.tick())) {
+        hiddenlayers::setInputTick(is, this, is.tick() + d.fraction());
+    } else {
+        is.moveToNextInputPos();
+    }
     if (!is.noteEntryMode() || is.usingNoteEntryMethod(NoteEntryMethod::BY_NOTE_NAME)) {
         is.setRest(false);  // continue with normal note entry
     }

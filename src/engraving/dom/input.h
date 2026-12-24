@@ -83,6 +83,10 @@ public:
     Segment* segment() const { return m_segment; }
     void setSegment(Segment* s);
 
+    //! Hidden layers: the cursor can stand between two segments, this much after segment()
+    Fraction offset() const { return m_offset; }
+    void setOffset(const Fraction& offset) { m_offset = offset; }
+
     Segment* lastSegment() const { return m_lastSegment; }
     void setLastSegment(Segment* s) { m_lastSegment = s; }
 
@@ -157,6 +161,7 @@ private:
 
     Segment* m_lastSegment = nullptr;
     Segment* m_segment = nullptr; // current segment
+    Fraction m_offset;
 
     bool m_noteEntryMode = false;
     NoteEntryMethod m_noteEntryMethod = NoteEntryMethod::BY_NOTE_NAME;

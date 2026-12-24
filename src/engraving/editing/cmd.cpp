@@ -688,9 +688,9 @@ void Score::expandVoice(Segment* s, track_idx_t track)
             LOGD("expandVoice: cannot insert element here");
             return;
         }
-        if (cr->isChord()) {
+        if (cr->isChord() || cr->tuplet()) {
             // previous cr ends on or before current segment
-            // for chords, move ps to just after cr ends
+            // for chords and rests of tuplets, move ps to just after cr ends
             // so we can fill any gap that might exist
             // but don't move ps if previous cr is a rest
             // this will be combined with any new rests needed to fill up to s->tick() below
@@ -722,6 +722,19 @@ void Score::expandVoice(Segment* s, track_idx_t track)
         addRest(s, track, TDuration(DurationType::V_MEASURE), 0);
     } else {
         setRest(s->tick(), track, ticks * stretch, false, 0);
+    }
+}
+
+//! Hidden layers: a new tuplet starts at the cursor. It takes the place of a note of its whole length, as in MuseScore.
+void Score::prepareTupletInput()
+{
+    if (!m_is.isValid() || !hiddenlayers::appliesTo(this, m_is.staffIdx(), m_is.tick()) || (m_is.cr() && m_is.cr()->tuplet())) {
+        return;
+    }
+    hiddenlayers::prepareInput(m_is);
+    const track_idx_t track = hiddenlayers::trackForNewNote(this, m_is.staffIdx(), m_is.tick(), m_is.duration().fraction());
+    if (track != muse::nidx) {
+        m_is.setTrack(track);
     }
 }
 
@@ -1207,9 +1220,8 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
                 }
             }
             if (tuplet) {
-                ncr->setTuplet(tuplet);
+                ncr->setTuplet(tuplet); // every part of the note, when it takes more than one
             }
-            tuplet = 0;
             undoAddCR(ncr, measure, tick);
             if (addTie) {
                 undoAddElement(addTie);
@@ -1247,6 +1259,34 @@ Segment* Score::setNoteRest(Segment* segment, track_idx_t track, NoteVal nval, F
                 cr = toChordRest(segment->element(track));
             } else {
                 LOGD("no rest in voice 0");
+                break;
+            }
+        }
+        if (!isRest && !tuplet && track != muse::nidx && segment->rtick().isZero()
+            && hiddenlayers::appliesTo(this, track2staff(track), tick) && sd <= segment->measure()->ticks()) {
+            // Hidden layers: over the barline, the rest of the note joins a chord of the same length like any other note
+            Chord* chord = hiddenlayers::chordOfLength(segment, track2staff(track), sd);
+            if (chord && !chord->tuplet() && chord->track() != track) {
+                Note* note = chord->findNote(nval.pitch);
+                const bool isNew = !note;
+                if (isNew) {
+                    note = Factory::createNote(chord);
+                    note->setParent(chord);
+                    note->setTrack(chord->track());
+                    note->setNval(nval, tick);
+                    undoAddElement(note);
+                }
+                if (!note->tieBack()) {
+                    Tie* tieToChord = Factory::createTie(this->dummy());
+                    tieToChord->setStartNote(toNote(nr));
+                    tieToChord->setEndNote(note);
+                    tieToChord->setTick(toNote(nr)->tick());
+                    tieToChord->setTick2(note->tick());
+                    tieToChord->setTrack(nr->track());
+                    undoAddElement(tieToChord);
+                }
+                nr = note;
+                tie = nullptr;
                 break;
             }
         }
@@ -1330,8 +1370,12 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
     Segment* firstSegment = segment;
     const Fraction firstSegmentEnd = firstSegment->tick() + firstSegment->ticks();
     Fraction nextTick = segment->tick();
+    const Fraction tupletEndTick = tuplet ? tuplet->endTick() : measure->endTick();
 
     for (Segment* seg = firstSegment; seg; seg = seg->next(SegmentType::ChordRest)) {
+        if (nextTick >= tupletEndTick) {
+            break; // voices != 0 may have nothing after the tuplet
+        }
         //
         // voices != 0 may have gaps:
         //
@@ -2969,8 +3013,55 @@ void Score::resetCrossBeams()
 //    move current selection
 //---------------------------------------------------------
 
+EngravingItem* Score::moveInputCursor(bool forward)
+{
+    const Fraction tick = m_is.tick();
+    const staff_idx_t staffIdx = m_is.staffIdx();
+    const Fraction target = hiddenlayers::nextInputTick(m_is, this, forward);
+    const ChordRest* selected = selection().cr();
+    if (selected && (selected->staffIdx() != staffIdx || selected->tick() != tick)) {
+        selected = nullptr;
+    }
+
+    // Grace notes have no place of their own: the cursor waits at their main note
+    ChordRest* el = nullptr;
+    if (selected) {
+        ChordRestNavigateOptions options;
+        options.anyLayer = true;
+        ChordRest* next = forward ? nextChordRest(selected, options) : prevChordRest(selected, options);
+        if (next && (next->isGrace() || selected->isGrace()) && (next->tick() == tick || next->tick() == target)) {
+            el = next;
+        }
+    }
+
+    if (el) {
+        hiddenlayers::setInputTick(m_is, this, el->tick());
+    } else if (!target.negative()) {
+        hiddenlayers::setInputTick(m_is, this, target);
+        el = m_is.offset().isZero() ? hiddenlayers::closest(m_is.segment(), staffIdx, selected) : nullptr;
+    } else {
+        return nullptr;
+    }
+    m_is.setTrack(el ? el->track() : staff2track(staffIdx));
+
+    EngravingItem* item = el && el->isChord() ? static_cast<EngravingItem*>(toChord(el)->upNote()) : el;
+    if (item) {
+        setPlayNote(true);
+        select(item, SelectType::SINGLE, 0);
+    }
+    for (MuseScoreView* view : m_viewer) {
+        view->moveCursor();
+    }
+    return item;
+}
+
 EngravingItem* Score::move(const String& cmd)
 {
+    if (noteEntryMode() && m_is.isValid() && (cmd == u"next-chord" || cmd == u"prev-chord")
+        && hiddenlayers::appliesTo(this, m_is.staffIdx(), m_is.tick())) {
+        return moveInputCursor(cmd == u"next-chord");
+    }
+
     ChordRest* cr { nullptr };
     Box* box { nullptr };
     if (noteEntryMode()) {
@@ -3089,7 +3180,9 @@ EngravingItem* Score::move(const String& cmd)
         // selection "cursor"
         // find next chordrest, which might be a grace note
         // this may override note input cursor
-        el = nextChordRest(cr);
+        ChordRestNavigateOptions options;
+        options.anyLayer = true;
+        el = nextChordRest(cr, options);
 
         // Skip gap rests if we're not in note entry mode...
         while (!noteEntryMode() && el && el->isRest() && toRest(el)->isGap()) {
@@ -3133,7 +3226,9 @@ EngravingItem* Score::move(const String& cmd)
         // selection "cursor"
         // find previous chordrest, which might be a grace note
         // this may override note input cursor
-        el = prevChordRest(cr);
+        ChordRestNavigateOptions options;
+        options.anyLayer = true;
+        el = prevChordRest(cr, options);
 
         // Skip gap rests if we're not in note entry mode...
         while (!noteEntryMode() && el && el->isRest() && toRest(el)->isGap()) {
@@ -3235,6 +3330,9 @@ EngravingItem* Score::move(const String& cmd)
     }
 
     if (el) {
+        if (el->isRest()) {
+            el = hiddenlayers::shown(toRest(el));
+        }
         if (el->isChord()) {
             el = toChord(el)->upNote();             // originally downNote
         }
@@ -3280,6 +3378,7 @@ EngravingItem* Score::selectMove(const String& cmd)
     ChordRestNavigateOptions options;
     options.skipGrace = true;
     options.skipMeasureRepeatRests = false;
+    options.anyLayer = true;
     if (cmd == u"select-next-chord") {
         el = nextChordRest(cr, options);
     } else if (cmd == u"select-prev-chord") {
@@ -5252,7 +5351,13 @@ void Score::cmdAddPitch(int step, bool addFlag, bool insert)
     ClefType clef = staff(pos.staffIdx)->clef(pos.segment->tick());
     pos.line      = relStep(step, clef);
 
-    if (inputState().usingNoteEntryMethod(NoteEntryMethod::REPITCH)) {
+    if (hiddenlayers::appliesTo(this, pos.staffIdx, m_is.tick()) && !addFlag
+        && !insert && !inputState().usingNoteEntryMethod(NoteEntryMethod::REPITCH)) {
+        // Replaces a note of the same length. Any other note stays, and the new one goes in alongside.
+        hiddenlayers::prepareInput(m_is);
+        pos.segment = m_is.segment();
+        putNote(pos, hiddenlayers::chordOfLength(pos.segment, pos.staffIdx, m_is.duration().fraction()) != nullptr);
+    } else if (inputState().usingNoteEntryMethod(NoteEntryMethod::REPITCH)) {
         repitchNote(pos, !addFlag);
     } else {
         if (insert) {

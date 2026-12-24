@@ -326,6 +326,10 @@ void Measure::checkMeasure(staff_idx_t staffIdx, bool useGapRests)
 
             ChordRest* cr = toChordRest(e);
             currentPos    = seg->rtick() * stretch;
+            if (cr->tuplet()) {
+                // The first gaps of a tuplet are not in the file
+                currentPos = std::min(currentPos, cr->topTuplet()->rtick() * stretch);
+            }
 
             if (currentPos < expectedPos) {
                 LOGN("in measure overrun %6d at %d-%d track %zu", tick().ticks(),

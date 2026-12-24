@@ -272,6 +272,14 @@ RemoveElement::RemoveElement(EngravingItem* e)
 
 void RemoveElement::cleanup(bool undo)
 {
+    if (undo && element->isTuplet()) {
+        // Replacing the only note of a tuplet removes the tuplet and fills it again: then it is still in use,
+        // or a later command removed it for good
+        const Tuplet* tuplet = toTuplet(element);
+        if (!tuplet->elements().empty() || tuplet->removedBy() != this) {
+            return;
+        }
+    }
     if (undo) {
         delete element;
         element = nullptr;
@@ -315,7 +323,9 @@ void RemoveElement::redo(EditData*)
 {
     Score* score = element->score();
 
-    if (!element->isTuplet()) {
+    if (element->isTuplet()) {
+        toTuplet(element)->setRemovedBy(this);
+    } else {
         score->removeElement(element);
     }
 

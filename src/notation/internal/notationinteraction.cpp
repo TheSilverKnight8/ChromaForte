@@ -3792,6 +3792,7 @@ void NotationInteraction::addToSelection(MoveDirection d, MoveSelectionType type
     case MoveSelectionType::Chord: {
         ChordRestNavigateOptions options;
         options.skipGrace = true;
+        options.anyLayer = true;
         if (d == MoveDirection::Right) {
             el = mu::engraving::nextChordRest(cr, options);
         } else {

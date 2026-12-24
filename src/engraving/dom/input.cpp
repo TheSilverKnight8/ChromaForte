@@ -27,6 +27,7 @@
 #include "durationtype.h"
 #include "hook.h"
 #include "measure.h"
+#include "hiddenlayers.h"
 #include "note.h"
 #include "part.h"
 #include "rest.h"
@@ -35,6 +36,7 @@
 #include "select.h"
 #include "staff.h"
 #include "stem.h"
+#include "tie.h"
 #include "tuplet.h"
 
 using namespace mu;
@@ -112,7 +114,7 @@ StaffGroup InputState::staffGroup() const
 
 Fraction InputState::tick() const
 {
-    return m_segment ? m_segment->tick() : Fraction(0, 1);
+    return m_segment ? m_segment->tick() + m_offset : Fraction(0, 1);
 }
 
 //---------------------------------------------------------
@@ -121,6 +123,9 @@ Fraction InputState::tick() const
 
 ChordRest* InputState::cr() const
 {
+    if (!m_offset.isZero()) {
+        return nullptr; // nothing starts here yet
+    }
     // _track could potentially be invalid, for instance after navigation through a frame
     return m_segment && m_track != muse::nidx ? toChordRest(m_segment->element(m_track)) : 0;
 }
@@ -353,6 +358,7 @@ void InputState::moveInputPos(EngravingItem* e)
         }
         m_lastSegment = m_segment;
         m_segment = s;
+        m_offset = Fraction(0, 1);
     }
 }
 
@@ -368,6 +374,7 @@ void InputState::setSegment(Segment* s)
     }
     m_segment = s;
     m_lastSegment = s;
+    m_offset = Fraction(0, 1);
 }
 
 Fraction InputState::snapTicks() const
@@ -404,10 +411,23 @@ Segment* InputState::nextInputPos() const
 
 void InputState::moveToNextInputPos()
 {
+    if (cr() && hiddenlayers::appliesTo(m_segment->score(), staffIdx(), tick())) {
+        // The next thing in the same layer can be further away: go to the end of the note and the notes it is tied to
+        const ChordRest* last = cr();
+        while (last->isChord() && toChord(last)->upNote()->tieFor() && toChord(last)->upNote()->tieFor()->endNote()) {
+            last = toChord(last)->upNote()->tieFor()->endNote()->chord();
+        }
+        Segment* entered = m_segment;
+        hiddenlayers::setInputTick(*this, m_segment->score(), last->endTick());
+        m_lastSegment = entered;
+        return;
+    }
+
     Segment* s   = nextInputPos();
     m_lastSegment = m_segment;
     if (s) {
         m_segment = s;
+        m_offset = Fraction(0, 1);
     }
 }
 

@@ -29,6 +29,7 @@
 #include "guitarbend.h"
 #include "hammeronpulloff.h"
 #include "harmony.h"
+#include "hiddenlayers.h"
 #include "lyrics.h"
 #include "measure.h"
 #include "measurerepeat.h"
@@ -193,13 +194,14 @@ ChordRest* nextChordRest(const ChordRest* cr, const ChordRestNavigateOptions& op
     }
 
     track_idx_t track = cr->track();
+    const bool anyLayer = options.anyLayer && hiddenlayers::appliesTo(cr->score(), cr->staffIdx(), cr->tick());
     SegmentType st = SegmentType::ChordRest;
     Segment* curSeg = cr->segment();
     for (Segment* seg = curSeg->next1MM(st); seg; seg = seg->next1MM(st)) {
         if (options.disableOverRepeats && !segmentsAreAdjacent(curSeg, seg)) {
             return nullptr;
         }
-        ChordRest* e = toChordRest(seg->element(track));
+        ChordRest* e = anyLayer ? hiddenlayers::closest(seg, track2staff(track), cr) : toChordRest(seg->element(track));
         if (e) {
             if (options.skipMeasureRepeatRests && e->isRest() && e->measure()->isMeasureRepeatGroup(track2staff(track))) {
                 continue; // these rests are not shown, skip them
@@ -274,6 +276,7 @@ ChordRest* prevChordRest(const ChordRest* cr, const ChordRestNavigateOptions& op
     }
 
     track_idx_t track = cr->track();
+    const bool anyLayer = options.anyLayer && hiddenlayers::appliesTo(cr->score(), cr->staffIdx(), cr->tick());
     SegmentType st = SegmentType::ChordRest;
     Segment* curSeg = cr->segment();
     for (Segment* seg = cr->segment()->prev1MM(st); seg; seg = seg->prev1MM(st)) {
@@ -281,7 +284,7 @@ ChordRest* prevChordRest(const ChordRest* cr, const ChordRestNavigateOptions& op
             return nullptr;
         }
 
-        ChordRest* e = toChordRest(seg->element(track));
+        ChordRest* e = anyLayer ? hiddenlayers::closest(seg, track2staff(track), cr) : toChordRest(seg->element(track));
         if (e) {
             if (options.skipMeasureRepeatRests && e->isRest() && e->measure()->isMeasureRepeatGroup(track2staff(track))) {
                 continue; // these rests are not shown, skip them
@@ -311,6 +314,10 @@ ChordRest* prevChordRest(const ChordRest* cr, const ChordRestNavigateOptions& op
 EngravingItem* Score::upAlt(EngravingItem* element)
 {
     EngravingItem* re = 0;
+    if ((element->isRest() || (element->isNote() && !toNote(element)->chord()->isGrace()))
+        && hiddenlayers::appliesTo(this, element->staffIdx(), element->tick())) {
+        return hiddenlayers::neighbour(element, true);
+    }
     if (element->isRestFamily()) {
         re = prevTrack(toRest(element));
     } else if (element->isNote()) {
@@ -356,6 +363,10 @@ Note* Score::upAltCtrl(Note* note) const
 EngravingItem* Score::downAlt(EngravingItem* element)
 {
     EngravingItem* re = 0;
+    if ((element->isRest() || (element->isNote() && !toNote(element)->chord()->isGrace()))
+        && hiddenlayers::appliesTo(this, element->staffIdx(), element->tick())) {
+        return hiddenlayers::neighbour(element, false);
+    }
     if (element->isRestFamily()) {
         re = nextTrack(toRest(element));
     } else if (element->isNote()) {
@@ -466,7 +477,7 @@ ChordRest* Score::upStaff(ChordRest* cr)
             el = toNote(el)->chord();
         }
         if (el->isChordRest()) {
-            return toChordRest(el);
+            return hiddenlayers::shown(toChordRest(el));
         }
     }
     return 0;
@@ -494,7 +505,7 @@ ChordRest* Score::downStaff(ChordRest* cr)
             el = toNote(el)->chord();
         }
         if (el->isChordRest()) {
-            return toChordRest(el);
+            return hiddenlayers::shown(toChordRest(el));
         }
     }
     return 0;
@@ -521,7 +532,8 @@ ChordRest* Score::nextTrack(ChordRest* cr, bool skipMeasureRepeatRests)
     while (!el) {
         // find next non-empty track
         while (++track < tracks) {
-            if (measure->hasVoice(track)) {
+            const bool otherLayer = track2voice(track) && hiddenlayers::appliesTo(this, track2staff(track), measure->tick());
+            if (measure->hasVoice(track) && !otherLayer) {
                 break;
             }
         }
@@ -545,7 +557,7 @@ ChordRest* Score::nextTrack(ChordRest* cr, bool skipMeasureRepeatRests)
     if (skipMeasureRepeatRests && el->isRest() && measure->isMeasureRepeatGroup(track2staff(track))) {
         el = measure->measureRepeatElement(track2staff(track));
     }
-    return el;
+    return hiddenlayers::shown(el);
 }
 
 //---------------------------------------------------------
@@ -568,7 +580,8 @@ ChordRest* Score::prevTrack(ChordRest* cr, bool skipMeasureRepeatRests)
     while (!el) {
         // find next non-empty track
         while (--track >= 0) {
-            if (measure->hasVoice(track)) {
+            const bool otherLayer = track2voice(track) && hiddenlayers::appliesTo(this, track2staff(track), measure->tick());
+            if (measure->hasVoice(track) && !otherLayer) {
                 break;
             }
         }
@@ -592,7 +605,7 @@ ChordRest* Score::prevTrack(ChordRest* cr, bool skipMeasureRepeatRests)
     if (skipMeasureRepeatRests && el->isRest() && measure->isMeasureRepeatGroup(track2staff(track))) {
         el = measure->measureRepeatElement(track2staff(track));
     }
-    return el;
+    return hiddenlayers::shown(el);
 }
 
 //---------------------------------------------------------
@@ -639,7 +652,7 @@ ChordRest* Score::nextMeasure(ChordRest* element, bool selectBehavior, bool mmRe
             EngravingItem* pel = seg->element(track);
 
             if (pel && pel->isChordRest()) {
-                return toChordRest(pel);
+                return hiddenlayers::shown(toChordRest(pel));
             }
         }
     }
@@ -685,7 +698,7 @@ ChordRest* Score::prevMeasure(ChordRest* element, bool mmRest)
             EngravingItem* pel = seg->element(track);
 
             if (pel && pel->isChordRest()) {
-                return toChordRest(pel);
+                return hiddenlayers::shown(toChordRest(pel));
             }
         }
     }
