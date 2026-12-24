@@ -6,7 +6,7 @@
 
 Each stage ends at a test checkpoint. Each stage starts with its open questions for Caleb. Caleb has started Stage 1; the later stages are the proposal.
 
-1. **Hidden voices test** (SPEC: Build first). **(built, at its checkpoint)**
+1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting.
 4. **Written markings** (SPEC 3.5).
@@ -22,6 +22,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Workflow | The same as Caleb's other projects. |
 | Stage 1, on MuseScore 4.7.8, with 16 hidden layers for each staff | "Start Stage 1." |
 | Repository | `TheSilverKnight8/ChromaForte`, created by Caleb. |
+| Stage 1 | Approved: "Merge Stage 1 and start Stage 2." |
+| Stage 2: which instruments a score can have | All keyboards: piano by default, with MuseScore's other keyboard instruments still available. |
+| Stage 2: opening a file with other instruments | "You decide." Claude Code's choice: it opens unchanged, and other instruments cannot be added. |
+| Stage 2: MuseScore's online features | Leave them all out. |
+| Stage 2: which computer Caleb tries it on | Mac. Windows comes once the Mac version works. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -82,6 +87,47 @@ All of them run with hidden layers off, to show that nothing else changed. Two k
 - Three expected results changed, each because MuseScore leaves out notes that need a fifth voice on a staff and Chromaforte keeps them: the Implode command (`implodeScore`) and two MusicXML imports (`voiceMapper1`, `voiceMapper3`).
 
 One MusicXML test fails, `inferredTechnique`. It guesses a playing technique from words such as "con sord" by taking the first match from an unordered list, so its result seems to depend on the compiler. It has not been run on the unchanged source to confirm that.
+
+## Claude Code's calls in Stage 2 (revisable)
+
+### Name and look
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| Icon and start screen | A forte sign on a colour gradient, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
+| Version | Chromaforte has its own number, 0.2.0 for Stage 2. About shows the MuseScore version it is built on. | |
+| Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
+| Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
+
+### Instruments
+
+| Item | Choice |
+| --- | --- |
+| New score | Starts with a piano already chosen. MuseScore's 18 keyboard instruments can be added or chosen instead. |
+| Templates | The four piano ones: treble clef, bass clef, grand staff and piano. |
+| Scores with other instruments | Open unchanged, from MuseScore files, MusicXML and MIDI. |
+| Scores that used Muse Sounds | Open and play with MuseScore's basic sounds. Saving them in Chromaforte stores the basic sounds. |
+
+### Online features left out
+
+| Left out | Note |
+| --- | --- |
+| MuseScore.com and Audio.com: signing in, saving, publishing, sharing | |
+| Muse Sounds: the download page and the sounds themselves | Chromaforte does not load Muse Sounds that are already on the computer. |
+| Learn tab, and the video and Muse Sounds pages at first start | |
+| Update notices and the welcome window | They advertise MuseScore and its services. |
+| "Convert" (PDF to score) | It is done by MuseScore.com. |
+| "Ask for help" in the Help menu | It posts to MuseScore's forum. The link to MuseScore's handbook stays. |
+
+"Check for language updates" in the preferences still gets translations from MuseScore.
+
+### Mac version
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| Building | By GitHub, only when a commit message contains `[mac build]` or the workflow is started by hand. The app appears on the repository's Releases page. | Mac build time comes out of the account's monthly allowance. |
+| Macs | One app for Apple and Intel chips. | |
+| Signing | Without a paid Apple certificate. macOS asks to allow the app once, in System Settings > Privacy & Security. | |
 
 ## Not done yet, for Stage 3
 

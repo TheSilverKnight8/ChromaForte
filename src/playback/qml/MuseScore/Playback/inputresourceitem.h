@@ -30,8 +30,6 @@
 
 #include "modularity/ioc.h"
 
-#include "musesounds/imusehublauncher.h"
-
 #include "audio/main/iplayback.h"
 #include "audio/common/audiotypes.h"
 #include "midi/miditypes.h"
@@ -43,7 +41,6 @@ class InputResourceItem : public AbstractAudioResourceItem
 {
     Q_OBJECT
 
-    muse::ContextInject<musesounds::IMuseHubLauncher> museHubLauncher = { this };
     muse::ContextInject<muse::audio::IPlayback> playback = { this };
 
     QML_ELEMENT;

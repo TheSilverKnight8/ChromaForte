@@ -21,6 +21,9 @@
  */
 #include "aboutmodel.h"
 
+#include "chromaforte_version.h"
+#include "muse_framework_config.h"
+
 #include "translation.h"
 
 #include <QApplication>
@@ -34,17 +37,19 @@ AboutModel::AboutModel(QObject* parent)
 {
 }
 
+QString AboutModel::chromaforteVersion() const
+{
+    return QStringLiteral(CHROMAFORTE_VERSION);
+}
+
 QString AboutModel::museScoreVersion() const
 {
-    QString version = QString::fromStdString(configuration()->museScoreVersion());
-    return application()->unstable()
-           ? muse::qtrc("appshell/about", "Unstable prerelease for %1").arg(version)
-           : version;
+    return QStringLiteral(MUSE_APP_VERSION);
 }
 
 QString AboutModel::museScoreRevision() const
 {
-    return QString::fromStdString(configuration()->museScoreRevision());
+    return QStringLiteral(CHROMAFORTE_REVISION);
 }
 
 QVariantMap AboutModel::museScoreUrl() const
@@ -86,7 +91,7 @@ QVariantMap AboutModel::musicXMLLicenseDeedUrl() const
 void AboutModel::copyRevisionToClipboard() const
 {
     QApplication::clipboard()->setText(
-        QString("OS: %1, Arch.: %2, MuseScore Studio version (%3-bit): %4-%5, revision: github-musescore-musescore-%6")
+        QString("OS: %1, Arch.: %2, Chromaforte %7, based on MuseScore Studio version (%3-bit): %4-%5, revision: %6")
         .arg(QSysInfo::prettyProductName()
              + ((QSysInfo::productType() == "windows" && (QSysInfo::productVersion() == "10" || QSysInfo::productVersion() == "11"))
                 ? " or later" : ""))
@@ -94,7 +99,8 @@ void AboutModel::copyRevisionToClipboard() const
         .arg(QSysInfo::WordSize)
         .arg(application()->version().toString())
         .arg(application()->build())
-        .arg(application()->revision()));
+        .arg(museScoreRevision())
+        .arg(chromaforteVersion()));
 }
 
 void AboutModel::toggleDevMode()

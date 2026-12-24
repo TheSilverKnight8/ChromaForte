@@ -30,6 +30,9 @@ using namespace mu::notation;
 using namespace muse::uicomponents;
 
 static const QString ALL_INSTRUMENTS_GENRE_ID("ALL_INSTRUMENTS");
+//! NOTE Chromaforte is for keyboard instruments only. Scores with other instruments still open,
+//! because the full list stays available to the rest of the app.
+static const String ACCEPTED_GROUP_ID(u"keyboards");
 static const QString NONE_GROUP_ID("");
 static const QString FIRST_GROUP_ID("FIRST_GROUP_ID");
 static const QString INSTRUMENT_TEMPLATE_KEY("instrumentTemplate");
@@ -137,10 +140,10 @@ void InstrumentListModel::load(bool canSelectMultipleInstruments, const QString&
     loadGroups();
 
     if (currentInstrumentId.isEmpty()) {
-        init(COMMON_GENRE_ID, FIRST_GROUP_ID);
+        init(ALL_INSTRUMENTS_GENRE_ID, FIRST_GROUP_ID);
     } else {
         const InstrumentTemplate& templ = repository()->instrumentTemplate(currentInstrumentId);
-        init(COMMON_GENRE_ID, templ.groupId);
+        init(ALL_INSTRUMENTS_GENRE_ID, templ.groupId == ACCEPTED_GROUP_ID ? templ.groupId.toQString() : FIRST_GROUP_ID);
     }
 }
 
@@ -193,7 +196,20 @@ void InstrumentListModel::loadGenres()
 
     m_genres.push_back(&allInstrumentsGenre);
 
+    auto hasInstruments = [this](const InstrumentGenre* genre) {
+        for (const InstrumentTemplate* templ : repository()->instrumentTemplates()) {
+            if (templ->groupId == ACCEPTED_GROUP_ID && templ->containsGenre(genre->id)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
     for (const InstrumentGenre* genre: repository()->genres()) {
+        if (!hasInstruments(genre)) {
+            continue;
+        }
+
         if (genre->id == COMMON_GENRE_ID) {
             m_genres.insert(m_genres.begin(), genre);
         } else {
@@ -499,6 +515,10 @@ void InstrumentListModel::updateStateBySearch()
 
 bool InstrumentListModel::isInstrumentAccepted(const InstrumentTemplate& instrument, bool compareWithCurrentGroup) const
 {
+    if (instrument.groupId != ACCEPTED_GROUP_ID) {
+        return false;
+    }
+
     if (isSearching()) {
         return instrument.trackName.toQString().contains(m_searchText, Qt::CaseInsensitive);
     }

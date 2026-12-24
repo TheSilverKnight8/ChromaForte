@@ -32,9 +32,7 @@ FirstLaunchSetupModel::FirstLaunchSetupModel(QObject* parent)
     : QObject(parent), muse::Contextable(muse::iocCtxForQmlObject(this))
 {
     m_pages = {
-        Page { "ThemesPage.qml", "musescore://notation" },
-        Page { "PlaybackPage.qml", "musescore://notation" },
-        Page { "TutorialsPage.qml", "musescore://home?section=learn" }
+        Page { "ThemesPage.qml", "musescore://home" }
     };
 }
 
@@ -100,49 +98,7 @@ void FirstLaunchSetupModel::setCurrentPageIndex(int index)
 
 bool FirstLaunchSetupModel::askAboutClosingEarly()
 {
-    const std::string title = muse::trc("appshell/gettingstarted", "Are you sure you want to cancel?");
-    const std::string body = muse::trc("appshell/gettingstarted",
-                                       "If you choose to cancel, then be sure to check out our free "
-                                       "MuseSounds playback libraries on MuseHub.");
-    const IInteractive::Text text(body, IInteractive::TextFormat::PlainText);
-
-    static constexpr int visitMuseHubBtnId = int(IInteractive::Button::CustomButton) + 1;
-    const IInteractive::ButtonData visitMuseHubBtn {
-        visitMuseHubBtnId,
-        muse::trc("appshell/gettingstarted", "Visit MuseHub"),
-        false,
-        false,
-#ifdef Q_OS_WINDOWS
-        IInteractive::ApplyRole
-#else
-        IInteractive::AcceptRole
-#endif
-    };
-
-    const IInteractive::ButtonData keepGoingBtn {
-        IInteractive::Button::Continue,
-        muse::trc("appshell/gettingstarted", "Keep going"),
-        true,
-        false,
-#ifdef Q_OS_WINDOWS
-        IInteractive::AcceptRole
-#else
-        IInteractive::ContinueRole
-#endif
-    };
-
-    const IInteractive::ButtonDatas buttons {
-        interactive()->buttonData(IInteractive::Button::Cancel), visitMuseHubBtn, keepGoingBtn
-    };
-
-    IInteractive::Result result = interactive()->warningSync(title, text, buttons, int(IInteractive::Button::Cancel));
-
-    if (result.isButton(visitMuseHubBtnId)) {
-        museHubLauncher()->open(musesounds::MuseHubPage::FreeMuseSounds, "first_launch");
-        return true;
-    }
-
-    return result.standardButton() == IInteractive::Button::Cancel;
+    return true;
 }
 
 void FirstLaunchSetupModel::finish()

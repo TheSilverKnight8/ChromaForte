@@ -38,6 +38,8 @@
 #include "translation.h"
 #include "log.h"
 
+#include "muse_framework_config.h"
+
 using namespace mu::appshell;
 using namespace muse;
 using namespace muse::actions;
@@ -149,13 +151,16 @@ ApplicationActionController::DragTarget ApplicationActionController::dragTarget(
             return DragTarget::SoundFont;
         } else if (extensionInstaller()->isFileSupported(filePath)) {
             return DragTarget::Extension;
-        } else {
+        }
+#ifdef MUSE_MODULE_CLOUD
+        else {
             bool scorePageWithProjectOpen = interactive()->currentUri().val == NOTATION_URI
                                             && globalContext()->currentProject() != nullptr;
             if (!scorePageWithProjectOpen && convertFileToScoreScenario()->isFileSupported(filePath)) {
                 return DragTarget::ConvertibleFile;
             }
         }
+#endif
     }
     return DragTarget::Unknown;
 }
@@ -382,8 +387,8 @@ void ApplicationActionController::revertToFactorySettings()
         static constexpr bool NOTIFY_OTHER_INSTANCES = false;
         configuration()->revertToFactorySettings(KEEP_DEFAULT_SETTINGS, NOTIFY_ABOUT_CHANGES, NOTIFY_OTHER_INSTANCES);
 
-        std::string title = muse::trc("appshell", "Would you like to restart MuseScore Studio now?");
-        std::string question = muse::trc("appshell", "MuseScore Studio needs to be restarted for these changes to take effect.");
+        std::string title = muse::trc("appshell", "Would you like to restart Chromaforte now?");
+        std::string question = muse::trc("appshell", "Chromaforte needs to be restarted for these changes to take effect.");
 
         int restartBtn = int(IInteractive::Button::Apply);
         auto promise = interactive()->question(title, question,

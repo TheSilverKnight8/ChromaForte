@@ -29,6 +29,8 @@
 
 #include "translation.h"
 
+#include "chromaforte_version.h"
+
 using namespace mu::appshell;
 
 static const QString imagePath(":/resources/LoadingScreen.svg");
@@ -37,10 +39,10 @@ static constexpr QSize loadingScreenSize(800, 380);
 
 static const QColor messageColor("#F1F1EE");
 
-static const QString website("www.musescore.org");
+static const QString website(QString("Based on MuseScore Studio %1").arg(MUSE_APP_VERSION));
 static constexpr QRectF websiteRect(loadingScreenSize.width() - 48, loadingScreenSize.height() - 48, 0, 0);
 
-static const QColor versionNumberColor("#19F3FF");
+static const QColor versionNumberColor("#F9B233");
 static constexpr qreal versionNumberSpacing = 5.0;
 
 LoadingScreenView::LoadingScreenView(QWidget* parent)
@@ -90,5 +92,5 @@ void LoadingScreenView::draw(QPainter* painter)
 
     painter->drawText(websiteRect.translated(0.0, -websiteBoundingRect.height() - versionNumberSpacing),
                       Qt::AlignBottom | alignment | Qt::TextDontClip,
-                      muse::qtrc("appshell", "Version %1").arg(application()->fullVersion().toString()));
+                      muse::qtrc("appshell", "Version %1").arg(CHROMAFORTE_VERSION));
 }

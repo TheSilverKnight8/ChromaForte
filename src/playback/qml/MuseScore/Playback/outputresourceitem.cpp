@@ -19,8 +19,6 @@ static const QString& NO_FX_MENU_ITEM_ID()
     return resultStr;
 }
 
-static const QString GET_MORE_EFFECTS("getMoreEffects");
-
 OutputResourceItem::OutputResourceItem(QObject* parent, const audio::AudioFxParams& params)
     : AbstractAudioResourceItem(parent),
     m_currentFxParams(params)
@@ -77,11 +75,6 @@ void OutputResourceItem::requestAvailableResources()
                                     /*isFilterCategory*/ true);
         }
 
-        result << buildSeparator();
-        QVariantMap getMore = buildExternalLinkMenuItem(GET_MORE_EFFECTS, muse::qtrc("playback", "Get more effects"));
-        getMore["alwaysAppend"] = true; // Always add this to the end of our lists, ignoring filters
-        result << getMore;
-
         emit availableResourceListResolved(result);
     })
     .onReject(this, [](const int errCode, const std::string& errText) {
@@ -95,9 +88,6 @@ void OutputResourceItem::handleMenuItem(const QString& menuItemId)
 {
     if (menuItemId == NO_FX_MENU_ITEM_ID()) {
         updateCurrentFxParams(AudioResourceMeta());
-        return;
-    } else if (menuItemId == GET_MORE_EFFECTS) {
-        museHubLauncher()->open(musesounds::MuseHubPage::Plugins, "mixer_fx");
         return;
     }
 

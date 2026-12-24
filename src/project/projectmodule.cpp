@@ -21,6 +21,8 @@
  */
 #include "projectmodule.h"
 
+#include "muse_framework_config.h"
+
 #include "modularity/ioc.h"
 #include "internal/projectcreator.h"
 #include "internal/projectautosaver.h"
@@ -151,13 +153,17 @@ void ProjectModule::onInit(const IApplication::RunMode& mode)
     m_recentFilesController->init();
     m_projectAutoSaver->init();
 
+#ifdef MUSE_MODULE_CLOUD
     m_convertFileToScoreService->init();
     m_convertFileToScoreScenario->init();
+#endif
 }
 
 void ProjectModule::onDelayedInit()
 {
     //! NOTE: resuming polling can show dialogs (errors, review prompts), so it must wait
     //! until the main window is up rather than running during onInit()
+#ifdef MUSE_MODULE_CLOUD
     m_convertFileToScoreService->resumeConvert();
+#endif
 }

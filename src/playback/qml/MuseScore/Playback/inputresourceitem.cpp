@@ -44,7 +44,6 @@ using namespace muse::audio::synth;
 static const QString VST_MENU_ITEM_ID("VST3");
 static const QString SOUNDFONTS_MENU_ITEM_ID("SoundFonts");
 static const QString MUSE_MENU_ITEM_ID("MuseSounds");
-static const QString GET_MORE_SOUNDS_ID("getMoreSounds");
 
 static const muse::String MS_BASIC_SOUNDFONT_NAME(u"MS Basic");
 
@@ -113,11 +112,6 @@ void InputResourceItem::requestAvailableResources()
             result << buildSoundFontsMenuItem(sfResourcesSearch->second);
         }
 
-        result << buildSeparator();
-        QVariantMap getMore =  buildExternalLinkMenuItem(GET_MORE_SOUNDS_ID, muse::qtrc("playback", "Get more sounds"));
-        getMore["alwaysAppend"] = true; // Always add this to the end of our lists, ignoring filters
-        result << getMore;
-
         emit availableResourceListResolved(result);
     })
     .onReject(this, [](const int errCode, const std::string& errText) {
@@ -129,11 +123,6 @@ void InputResourceItem::requestAvailableResources()
 
 void InputResourceItem::handleMenuItem(const QString& menuItemId)
 {
-    if (menuItemId == GET_MORE_SOUNDS_ID) {
-        museHubLauncher()->open(musesounds::MuseHubPage::MuseSounds, "mixer_sounds");
-        return;
-    }
-
     AudioResourceType newResourceType = AudioResourceType::Undefined;
     AudioResourceId newResourceId;
     parseAudioResourceTypeAndId(menuItemId, newResourceType, newResourceId);

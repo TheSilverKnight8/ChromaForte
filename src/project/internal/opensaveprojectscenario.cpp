@@ -22,6 +22,8 @@
 
 #include "opensaveprojectscenario.h"
 
+#include "muse_framework_config.h"
+
 #include "cloud/clouderrors.h"
 #include "cloud/qml/Muse/Cloud/enums.h"
 #include "engraving/infrastructure/mscio.h"
@@ -140,6 +142,10 @@ RetVal<muse::io::path_t> OpenSaveProjectScenario::askLocalPath(INotationProjectP
 
 RetVal<SaveLocationType> OpenSaveProjectScenario::saveLocationType() const
 {
+#ifndef MUSE_MODULE_CLOUD
+    return RetVal<SaveLocationType>::make_ok(SaveLocationType::Local);
+#endif
+
     bool shouldAsk = configuration()->shouldAskSaveLocationType();
     SaveLocationType lastUsed = configuration()->lastUsedSaveLocationType();
     if (!shouldAsk && lastUsed != SaveLocationType::Undefined) {

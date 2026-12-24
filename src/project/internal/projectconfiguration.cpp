@@ -21,6 +21,8 @@
  */
 #include "projectconfiguration.h"
 
+#include "muse_framework_config.h"
+
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonValue>
@@ -302,8 +304,13 @@ muse::io::path_t ProjectConfiguration::cloudProjectsPath() const
 
 bool ProjectConfiguration::isCloudProject(const muse::io::path_t& projectPath) const
 {
+#ifdef MUSE_MODULE_CLOUD
     muse::io::path_t dirpath = io::dirpath(projectPath);
     return dirpath == legacyCloudProjectsPath() || dirpath == cloudProjectsPath();
+#else
+    UNUSED(projectPath);
+    return false;
+#endif
 }
 
 bool ProjectConfiguration::isLegacyCloudProject(const muse::io::path_t& projectPath) const

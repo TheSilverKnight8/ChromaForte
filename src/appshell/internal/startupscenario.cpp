@@ -297,6 +297,11 @@ void StartupScenario::showStartupDialogsIfNeed(StartupModeType modeType)
 
 bool StartupScenario::shouldShowWelcomeDialog(StartupModeType modeType) const
 {
+#ifndef MUSE_MODULE_CLOUD
+    // All it shows is MuseScore's online services
+    return false;
+#endif
+
     if (!configuration()->welcomeDialogShowOnStartup()) {
         return false;
     }
