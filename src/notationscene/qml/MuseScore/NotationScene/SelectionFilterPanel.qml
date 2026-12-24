@@ -56,7 +56,6 @@ Item {
         contentHeight: contentColumn.implicitHeight
 
         Component.onCompleted: {
-            voicesModel.load()
             notesInChordModel.load()
             elementsModel.load()
         }
@@ -73,51 +72,6 @@ Item {
             }
 
             spacing: 10
-
-            SelectionFilterSection {
-                id: voicesSection
-
-                sectionTitle: qsTrc("notation", "Voices")
-
-                navigation {
-                    section: root.navigationSection
-                    order: root.navigationOrderStart + 1
-                    direction: NavigationPanel.Horizontal
-                }
-
-                RowLayout {
-                    id: voiceButtonsRow
-
-                    width: parent.width
-                    spacing: voicesSection.spacing
-
-                    Repeater {
-                        model: VoicesSelectionFilterModel {
-                            id: voicesModel
-                        }
-
-                        delegate: FlatButton {
-                            required property var model
-                            required property int index
-
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: contentColumn.buttonHeight
-
-                            text: model.title
-
-                            navigation.panel: voicesSection.navigation
-                            navigation.column: index
-
-                            accentButton: model.isSelected
-                            onClicked: {
-                                model.isSelected = !model.isSelected
-                            }
-                        }
-                    }
-                }
-            }
-
-            SeparatorLine {}
 
             SelectionFilterSection {
                 id: notesInChordSection
@@ -263,7 +217,6 @@ Item {
             enabled: !root.isNoneSelected
 
             onClicked: {
-                //! NOTE: By design voicesModel is exempt from clear/select all
                 notesInChordModel.clearAll()
                 elementsModel.clearAll()
             }
@@ -282,7 +235,6 @@ Item {
             enabled: !root.isAllSelected
 
             onClicked: {
-                //! NOTE: By design voicesModel is exempt from clear/select all
                 notesInChordModel.selectAll()
                 elementsModel.selectAll()
             }

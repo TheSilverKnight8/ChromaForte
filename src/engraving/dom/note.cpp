@@ -3422,7 +3422,7 @@ String Note::accessibleInfo() const
     }
 
     return muse::mtrc("engraving", "%1; Pitch: %2; Duration: %3%4%5")
-           .arg(noteTypeUserName(), pitchName, duration, onofftime, (chord()->isGrace() ? u"" : String(u"; %1").arg(voice)));
+           .arg(noteTypeUserName(), pitchName, duration, onofftime, (chord()->isGrace() || MScore::hiddenLayers ? u"" : String(u"; %1").arg(voice)));
 }
 
 //---------------------------------------------------------
@@ -3446,7 +3446,7 @@ String Note::screenReaderInfo() const
 
     String duration = chord->durationUserName();
     Measure* m = chord->measure();
-    bool voices = m ? m->hasVoices(staffIdx()) : false;
+    bool voices = m && !MScore::hiddenLayers ? m->hasVoices(staffIdx()) : false;
     String voice = voices ? muse::mtrc("engraving", "Voice: %1").arg(track() % VOICES + 1) : u"";
     String pitchName;
     String pitchOutOfRangeWarning;

@@ -70,6 +70,7 @@ static const Settings::Key USER_STYLES_PATH(module_name, "application/paths/mySt
 static const Settings::Key USER_MUSIC_FONTS_PATH(module_name, "application/paths/myMusicFonts");
 
 static const Settings::Key DEFAULT_NOTE_INPUT_METHOD(module_name, "score/defaultInputMethod");
+static const Settings::Key SNAP_SPACING(module_name, "score/snapSpacing");
 
 static const Settings::Key ADD_ACCIDENTAL_ARTICULATIONS_DOTS_TO_NEXT_NOTE_ENTERED(module_name,
                                                                                   "score/addAccidentalDotsArticulationsToNextNoteEntered");
@@ -237,6 +238,11 @@ void NotationConfiguration::init()
     settings()->setDefaultValue(DEFAULT_NOTE_INPUT_METHOD, Val(BY_NOTE_NAME_INPUT_METHOD));
     settings()->valueChanged(DEFAULT_NOTE_INPUT_METHOD).onReceive(this, [this](const Val&) {
         m_defaultNoteInputMethodChanged.notify();
+    });
+
+    settings()->setDefaultValue(SNAP_SPACING, Val(8));
+    settings()->valueChanged(SNAP_SPACING).onReceive(this, [this](const Val&) {
+        m_snapSpacingChanged.notify();
     });
 
     settings()->setDefaultValue(ADD_ACCIDENTAL_ARTICULATIONS_DOTS_TO_NEXT_NOTE_ENTERED, Val(true));
@@ -776,6 +782,21 @@ void NotationConfiguration::setDefaultNoteInputMethod(NoteInputMethod method)
 async::Notification NotationConfiguration::defaultNoteInputMethodChanged() const
 {
     return m_defaultNoteInputMethodChanged;
+}
+
+int NotationConfiguration::snapSpacing() const
+{
+    return settings()->value(SNAP_SPACING).toInt();
+}
+
+void NotationConfiguration::setSnapSpacing(int spacing)
+{
+    settings()->setSharedValue(SNAP_SPACING, Val(spacing));
+}
+
+async::Notification NotationConfiguration::snapSpacingChanged() const
+{
+    return m_snapSpacingChanged;
 }
 
 bool NotationConfiguration::addAccidentalDotsArticulationsToNextNoteEntered() const

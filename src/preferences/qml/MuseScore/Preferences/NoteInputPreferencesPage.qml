@@ -146,21 +146,6 @@ PreferencesPage {
 
         SeparatorLine {}
 
-        VoiceAssignmentSection {
-            width: parent.width
-
-            navigation.section: root.navigationSection
-            navigation.order: root.navigationOrderStart + 4
-
-            dynamicsApplyToAllVoices: noteInputModel.dynamicsApplyToAllVoices
-
-            onDynamicsApplyToAllVoicesChangeRequested: function(value) {
-                noteInputModel.dynamicsApplyToAllVoices = value
-            }
-        }
-
-        SeparatorLine {}
-
         FretboardDiagramsSection {
             width: parent.width
 

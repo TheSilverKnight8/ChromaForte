@@ -41,126 +41,21 @@ Column {
 
     spacing: 12
 
-    InspectorPropertyView {
+    FlatRadioButtonGroupPropertyView {
         id: voiceAssignmentSection
 
-        titleText: qsTrc("inspector", "Voice assignment")
+        visible: root.model?.isMultiStaffInstrument ?? false
 
+        titleText: qsTrc("inspector", "Applies to")
         propertyItem: root.model ? root.model.voiceAssignment : null
-
-        onRequestResetToDefault: {
-            propertyItem?.resetToDefault?.()
-        }
 
         navigationPanel: root.navigationPanel
         navigationRowStart: root.navigationRowStart
-        navigationRowEnd: individualVoicesSection.navigationRowEnd
 
-        RowLayout {
-            width: parent.width
-            spacing: individualVoicesSection.spacing
-
-            FlatButton {
-                id: allVoicesButton
-
-                readonly property bool isMenuButton: root.model && root.model.isMultiStaffInstrument
-
-                Layout.preferredWidth: (parent.width - 2 * parent.spacing) / 3 // One third
-
-                text: qsTrc("inspector", "All")
-                accentButton: voiceAssignmentSection.propertyItem
-                              && (voiceAssignmentSection.propertyItem.value === VoiceTypes.VOICE_ALL_IN_INSTRUMENT
-                                  || voiceAssignmentSection.propertyItem.value === VoiceTypes.VOICE_ALL_IN_STAFF)
-                backgroundRadius: 2 // match FlatRadioButton
-
-                toolTipTitle: !isMenuButton ? qsTrc("inspector", "All voices on instrument") : ""
-                toolTipShortcut: !isMenuButton ? (root.model?.shortcutUseAllVoicesInstrument ?? "") : ""
-
-                navigation.panel: root.navigationPanel
-                navigation.row: voiceAssignmentSection.navigationRowStart + 1
-
-                mouseArea.acceptedButtons: isMenuButton
-                                           ? Qt.LeftButton | Qt.RightButton
-                                           : Qt.LeftButton
-
-                onClicked: {
-                    if (!root.model) {
-                        return
-                    }
-
-                    if (isMenuButton) {
-                        allVoicesMenu.toggleOpened(allVoicesMenu.model)
-                    } else {
-                        voiceAssignmentSection.propertyItem.value = VoiceTypes.VOICE_ALL_IN_INSTRUMENT
-                    }
-                }
-
-                FlatButtonMenuIndicatorTriangle {
-                    visible: allVoicesButton.isMenuButton
-                }
-
-                StyledMenuLoader {
-                    id: allVoicesMenu
-
-                    readonly property var model: [
-                        {
-                            id: "VOICE_ALL_IN_INSTRUMENT",
-                            title: qsTrc("inspector", "All voices on instrument"),
-                            checkable: true,
-                            checked: voiceAssignmentSection.propertyItem?.value === VoiceTypes.VOICE_ALL_IN_INSTRUMENT,
-                            shortcuts: root.model?.shortcutUseAllVoicesInstrument ?? "",
-                        },
-                        {
-                            id: "VOICE_ALL_IN_STAFF",
-                            title: qsTrc("inspector", "All voices on this staff only"),
-                            checkable: true,
-                            checked: voiceAssignmentSection.propertyItem?.value === VoiceTypes.VOICE_ALL_IN_STAFF,
-                            shortcuts: root.model?.shortcutUseAllVoicesStaff ?? "",
-                        }
-                    ]
-
-                    onHandleMenuItem: function (itemId) {
-                        if (!voiceAssignmentSection.propertyItem) {
-                            return
-                        }
-
-                        switch (itemId) {
-                        case "VOICE_ALL_IN_INSTRUMENT":
-                            voiceAssignmentSection.propertyItem.value = VoiceTypes.VOICE_ALL_IN_INSTRUMENT
-                            break
-                        case "VOICE_ALL_IN_STAFF":
-                            voiceAssignmentSection.propertyItem.value = VoiceTypes.VOICE_ALL_IN_STAFF
-                            break
-                        }
-                    }
-                }
-            }
-
-            FlatRadioButtonList {
-                id: individualVoicesSection
-
-                navigationPanel: root.navigationPanel
-                navigationRowStart: allVoicesButton.navigation.row + 1
-
-                Layout.fillWidth: true
-                height: 30
-
-                currentValue: voiceAssignmentSection.propertyItem && !voiceAssignmentSection.propertyItem.isUndefined && voiceAssignmentSection.propertyItem.value === VoiceTypes.VOICE_CURRENT_ONLY
-                              ? root.model ? root.model.voice.value : undefined
-                              : undefined
-
-                model: [
-                    { iconCode: IconCode.VOICE_1, value: 0, title: qsTrc("inspector", "Voice 1"), shortcuts: root.model?.shortcutUseVoice1 ?? "" },
-                    { iconCode: IconCode.VOICE_2, value: 1, title: qsTrc("inspector", "Voice 2"), shortcuts: root.model?.shortcutUseVoice2 ?? "" },
-                    { iconCode: IconCode.VOICE_3, value: 2, title: qsTrc("inspector", "Voice 3"), shortcuts: root.model?.shortcutUseVoice3 ?? "" },
-                    { iconCode: IconCode.VOICE_4, value: 3, title: qsTrc("inspector", "Voice 4"), shortcuts: root.model?.shortcutUseVoice4 ?? "" },
-                ]
-
-                onToggled: function(newValue) {
-                    root.model?.changeVoice?.(newValue)
-                }
-            }
-        }
+        model: [
+            { text: qsTrc("inspector", "Both staves"), value: VoiceTypes.VOICE_ALL_IN_INSTRUMENT },
+            { text: qsTrc("inspector", "This staff"), value: VoiceTypes.VOICE_ALL_IN_STAFF }
+        ]
     }
 
     FlatRadioButtonGroupPropertyView {

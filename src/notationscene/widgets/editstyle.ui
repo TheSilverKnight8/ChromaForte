@@ -5301,7 +5301,7 @@
            <item>
             <widget class="QCheckBox" name="combineVoices">
              <property name="text">
-              <string>Combine voices that share the same stem direction</string>
+              <string>Combine chords that share the same stem direction</string>
              </property>
             </widget>
            </item>
@@ -5368,7 +5368,7 @@
             <item>
              <widget class="QGroupBox" name="groupBox_rests">
               <property name="title">
-               <string>Rests (multiple voices)</string>
+               <string>Rests together with notes</string>
               </property>
               <layout class="QVBoxLayout" name="verticalLayout_36">
                <item>
@@ -7115,7 +7115,7 @@
                  <item>
                   <widget class="QLabel" name="dynamicsAndHairpinPosDescription">
                    <property name="text">
-                    <string>Voices 1 &amp; 3 above staff, voices 2 &amp; 4 below staff</string>
+                    <string></string>
                    </property>
                   </widget>
                  </item>

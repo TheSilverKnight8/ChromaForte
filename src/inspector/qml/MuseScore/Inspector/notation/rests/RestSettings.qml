@@ -67,6 +67,6 @@ Column {
         navigation.row: restBeamSettings.navigationRowEnd + 1
 
         propertyItem: root.restModel ? root.restModel.alignWithOtherRests : null
-        text: qsTrc("inspector", "Align with other rests in the same voice")
+        text: qsTrc("inspector", "Align with other rests")
     }
 }

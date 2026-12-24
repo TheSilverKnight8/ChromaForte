@@ -208,6 +208,14 @@ Ret Score::sanityCheckLocal()
 
             for (voice_idx_t v = 1; v < VOICES; ++v) {
                 if (voices[v] > mLen) {
+                    if (MScore::hiddenLayers) {
+                        //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
+                        errors << muse::mtrc("engraving", "<b>Measure too long</b>: %1, measure %2, staff %3. Found: %4. Expected: %5.")
+                            .arg(excerptInfo()).arg(mNumber).arg(staffIdx + 1).arg(voices[v].toString(), mLen.toString());
+                        m->setCorrupted(staffIdx, true);
+                        setHasCorruptedMeasures(true);
+                        continue;
+                    }
                     //: %1 describes in which score the corruption is (either `Full score` or `"[part name]" part score`)
                     errors << muse::mtrc("engraving", "<b>Voice too long</b>: %1, measure %2, staff %3, voice %4. Found: %5. Expected: %6.")
                         .arg(excerptInfo()).arg(mNumber).arg(staffIdx + 1).arg(v + 1).arg(voices[v].toString(), mLen.toString());

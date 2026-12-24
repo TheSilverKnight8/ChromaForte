@@ -383,7 +383,23 @@ std::vector<std::vector<ChordRest*> > beamStreams(const Measure* measure, staff_
         }
     }
 
-    // 3. Anything else that directly follows in the same layer
+    // 3. Beams set by hand that start from a rest, or go on over one. The rest can be in any layer.
+    for (int i = 0; i < count; ++i) {
+        const ChordRest* cr = nodes[i].cr;
+        const BeamMode mode = cr->beamMode();
+        if (nodes[i].prev >= 0 || mode == BeamMode::AUTO || mode == BeamMode::NONE || mode == BeamMode::BEGIN) {
+            continue;
+        }
+        for (int j = i - 1; j >= 0; --j) {
+            const ChordRest* before = nodes[j].cr;
+            if ((before->isRest() || cr->isRest()) && nodes[j].next < 0 && before->endTick() == cr->tick()) {
+                link(j, i);
+                break;
+            }
+        }
+    }
+
+    // 4. Anything else that directly follows in the same layer
     for (int i = 0; i < count; ++i) {
         const int j = nodes[i].prev < 0 ? previousInLayer(i) : -1;
         if (j >= 0 && nodes[j].next < 0 && nodes[j].cr->endTick() == nodes[i].cr->tick()) {
@@ -391,7 +407,7 @@ std::vector<std::vector<ChordRest*> > beamStreams(const Measure* measure, staff_
         }
     }
 
-    // 4. After a hole in the same layer: only matters to beams set by hand
+    // 5. After a hole in the same layer: only matters to beams set by hand
     for (int i = 0; i < count; ++i) {
         const int j = nodes[i].prev < 0 ? previousInLayer(i) : -1;
         if (j >= 0 && nodes[j].next < 0) {

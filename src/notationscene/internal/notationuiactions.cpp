@@ -211,14 +211,14 @@ const UiActionList NotationUiActions::s_actions = {
     UiAction("next-track",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_FOCUSED,
-             TranslatableString("action", "Next staff or voice"),
-             TranslatableString("action", "Go to next staff or voice")
+             TranslatableString("action", "Next staff"),
+             TranslatableString("action", "Go to next staff")
              ),
     UiAction("prev-track",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_FOCUSED,
-             TranslatableString("action", "Previous staff or voice"),
-             TranslatableString("action", "Go to previous staff or voice")
+             TranslatableString("action", "Previous staff"),
+             TranslatableString("action", "Go to previous staff")
              ),
     UiAction("next-frame",
              mu::context::UiCtxProjectOpened,
@@ -594,42 +594,6 @@ const UiActionList NotationUiActions::s_actions = {
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Measures per s&ystem…"),
              TranslatableString("action", "Measures per system")
-             ),
-    UiAction("voice-x12",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice &1-2"),
-             TranslatableString("action", "Exchange voice 1-2")
-             ),
-    UiAction("voice-x13",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice 1-3"),
-             TranslatableString("action", "Exchange voice 1-3")
-             ),
-    UiAction("voice-x14",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice 1-&4"),
-             TranslatableString("action", "Exchange voice 1-4")
-             ),
-    UiAction("voice-x23",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice &2-3"),
-             TranslatableString("action", "Exchange voice 2-3")
-             ),
-    UiAction("voice-x24",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice 2-4"),
-             TranslatableString("action", "Exchange voice 2-4")
-             ),
-    UiAction("voice-x34",
-             mu::context::UiCtxProjectOpened,
-             mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Exchange voice &3-4"),
-             TranslatableString("action", "Exchange voice 3-4")
              ),
     UiAction("system-break",
              mu::context::UiCtxProjectOpened,
@@ -2487,45 +2451,72 @@ const UiActionList NotationUiActions::s_actions = {
              TranslatableString("action", "Tuplet"),
              IconCode::Code::NOTE_TUPLET
              ),
-    UiAction("voice-1",
+    UiAction("snap-spacing",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Voice 1"),
-             TranslatableString("action", "Use voice 1"),
-             IconCode::Code::VOICE_1
+             TranslatableString("action", "Snap spacing"),
+             TranslatableString("action", "Where new notes can go while another note is sounding"),
+             IconCode::Code::MAGNET
              ),
-    UiAction("voice-2",
+    UiAction("snap-spacing-2",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Voice 2"),
-             TranslatableString("action", "Use voice 2"),
-             IconCode::Code::VOICE_2
+             TranslatableString("action", "Half notes"),
+             TranslatableString("action", "Snap to half notes"),
+             IconCode::Code::NOTE_HALF,
+             Checkable::Yes
              ),
-    UiAction("voice-3",
+    UiAction("snap-spacing-4",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Voice 3"),
-             TranslatableString("action", "Use voice 3"),
-             IconCode::Code::VOICE_3
+             TranslatableString("action", "Quarter notes"),
+             TranslatableString("action", "Snap to quarter notes"),
+             IconCode::Code::NOTE_QUARTER,
+             Checkable::Yes
              ),
-    UiAction("voice-4",
+    UiAction("snap-spacing-8",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "Voice 4"),
-             TranslatableString("action", "Use voice 4"),
-             IconCode::Code::VOICE_4
+             TranslatableString("action", "Eighth notes"),
+             TranslatableString("action", "Snap to eighth notes"),
+             IconCode::Code::NOTE_8TH,
+             Checkable::Yes
+             ),
+    UiAction("snap-spacing-16",
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_NOTATION_OPENED,
+             TranslatableString("action", "16th notes"),
+             TranslatableString("action", "Snap to 16th notes"),
+             IconCode::Code::NOTE_16TH,
+             Checkable::Yes
+             ),
+    UiAction("snap-spacing-32",
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_NOTATION_OPENED,
+             TranslatableString("action", "32nd notes"),
+             TranslatableString("action", "Snap to 32nd notes"),
+             IconCode::Code::NOTE_32ND,
+             Checkable::Yes
+             ),
+    UiAction("snap-spacing-64",
+             mu::context::UiCtxProjectOpened,
+             mu::context::CTX_NOTATION_OPENED,
+             TranslatableString("action", "64th notes"),
+             TranslatableString("action", "Snap to 64th notes"),
+             IconCode::Code::NOTE_64TH,
+             Checkable::Yes
              ),
     UiAction("voice-assignment-all-in-instrument",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "All voices on instrument"),
-             TranslatableString("action", "Use all voices on instrument")
+             TranslatableString("action", "Apply to both staves"),
+             TranslatableString("action", "Apply selected dynamics to both staves")
              ),
     UiAction("voice-assignment-all-in-staff",
              mu::context::UiCtxProjectOpened,
              mu::context::CTX_NOTATION_OPENED,
-             TranslatableString("action", "All voices on staff"),
-             TranslatableString("action", "Use all voices on staff")
+             TranslatableString("action", "Apply to one staff"),
+             TranslatableString("action", "Apply selected dynamics to their own staff only")
              ),
     UiAction("notation-context-menu",
              mu::context::UiCtxProjectFocused,
@@ -2824,6 +2815,14 @@ void NotationUiActions::init()
         }, Asyncable::Mode::SetReplace);
     });
 
+    configuration()->snapSpacingChanged().onNotify(this, [this]() {
+        ActionCodeList actions;
+        for (int spacing : SNAP_SPACINGS) {
+            actions.push_back("snap-spacing-" + std::to_string(spacing));
+        }
+        m_actionCheckedChanged.send(actions);
+    });
+
     engravingConfiguration()->debuggingOptionsChanged().onNotify(this, [this]() {
         ActionCodeList actions;
         actions.reserve(s_engravingDebuggingActions.size());
@@ -2921,6 +2920,10 @@ bool NotationUiActions::actionChecked(const UiAction& act) const
         }
     }
 
+    if (act.code == "snap-spacing-" + std::to_string(configuration()->snapSpacing())) {
+        return true;
+    }
+
     if (act.code == TOGGLE_CONCERT_PITCH_CODE) {
         auto style = m_controller->currentNotationStyle();
         if (style) {
@@ -3014,23 +3017,6 @@ int NotationUiActions::actionDotCount(const ActionCode& actionCode)
     return dotCount;
 }
 
-int NotationUiActions::actionVoice(const ActionCode& actionCode)
-{
-    static const QMap<ActionCode, int> voices {
-        { "voice-1", 0 },
-        { "voice-2", 1 },
-        { "voice-3", 2 },
-        { "voice-4", 3 }
-    };
-
-    int voice = 0;
-    if (voices.contains(actionCode)) {
-        voice = voices[actionCode];
-    }
-
-    return voice;
-}
-
 SymbolId NotationUiActions::actionArticulationSymbolId(const ActionCode& actionCode)
 {
     static const QMap<ActionCode, SymbolId> articulations {
@@ -3100,10 +3086,7 @@ const muse::ui::ToolConfig& NotationUiActions::defaultNoteInputBarConfig()
             { "tuplet", true },
             { "flip", true },
             { "", true },
-            { "voice-1", true },
-            { "voice-2", true },
-            { "voice-3", false },
-            { "voice-4", false }
+            { "snap-spacing", true }
         };
     }
     return config;

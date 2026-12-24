@@ -552,6 +552,50 @@ TEST_F(Engraving_HiddenLayersTests, beamJoinedByHandOverOverlappingNotes)
     EXPECT_TRUE(first->chord()->beam());
 }
 
+TEST_F(Engraving_HiddenLayersTests, beamOverARestInAnotherLayer)
+{
+    click(Fraction(0, 1), C5, DurationType::V_QUARTER);
+    click(Fraction(1, 8), E4, DurationType::V_EIGHTH);
+    cursorTo(Fraction(1, 4), 0);
+    typeRest(DurationType::V_EIGHTH);
+    type(G4, DurationType::V_EIGHTH);
+    Note* first = noteAt(Fraction(1, 8), E4);
+    Note* last = noteAt(Fraction(3, 8), G4);
+    ASSERT_TRUE(first && last);
+    auto restBetween = [this]() {
+        const Segment* segment = score->tick2segment(Fraction(1, 4), true, SegmentType::ChordRest);
+        return segment ? toChordRest(segment->element(0)) : nullptr;
+    };
+    ASSERT_TRUE(restBetween() && restBetween()->isRest() && !toRest(restBetween())->isGap());
+    ASSERT_NE(first->track(), restBetween()->track());
+    EXPECT_FALSE(first->chord()->beam());
+
+    // All three selected
+    auto joinAll = [this](const std::vector<EngravingItem*>& items) {
+        score->deselectAll();
+        for (EngravingItem* item : items) {
+            score->select(item, SelectType::ADD, 0);
+        }
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        score->cmdSetBeamMode(BeamMode::MID);
+        score->endCmd();
+    };
+    joinAll({ first, restBetween(), last });
+    ASSERT_TRUE(first->chord()->beam());
+    EXPECT_EQ(first->chord()->beam(), last->chord()->beam());
+    EXPECT_EQ(first->chord()->beam(), restBetween()->beam());
+    checkRestRule();
+    checkSaveAndOpen(u"7-beam-over-rest");
+    score->undoRedo(true, nullptr);
+    EXPECT_FALSE(first->chord()->beam());
+
+    // One at a time, each to what comes before it
+    joinAll({ restBetween() });
+    joinAll({ last });
+    ASSERT_TRUE(first->chord()->beam());
+    EXPECT_EQ(first->chord()->beam(), last->chord()->beam());
+}
+
 // Section 3.4
 TEST_F(Engraving_HiddenLayersTests, stemsCanBeFlippedByHand)
 {

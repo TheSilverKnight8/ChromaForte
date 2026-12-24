@@ -2449,13 +2449,13 @@ void Score::cmdSetBeamMode(BeamMode mode)
     }
 }
 
-//! Hidden layers: joins the selected notes of each measure and staff to each other, whatever layers they are in.
+//! Hidden layers: joins the selected notes and rests of each measure and staff to each other, whatever layers they are in.
 //! Returns false when there are no two notes to join, so that a single note is joined to the one before it.
 bool Score::joinSelectedWithBeams()
 {
     std::vector<ChordRest*> selected;
     for (ChordRest* cr : getSelectedChordRests()) {
-        if (cr && cr->isChord() && !cr->isGrace() && cr->durationType().hooks() > 0) {
+        if (cr && (cr->isChord() || (cr->isRest() && !toRest(cr)->isGap())) && !cr->isGrace() && cr->durationType().hooks() > 0) {
             selected.push_back(cr);
         }
     }

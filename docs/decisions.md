@@ -7,8 +7,8 @@
 Each stage ends at a test checkpoint. Each stage starts with its open questions for Caleb. Caleb has started Stage 1; the later stages are the proposal.
 
 1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
-2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac.
-3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting.
+2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
+3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(built, waiting for Caleb to try it)**
 4. **Written markings** (SPEC 3.5).
 5. **Sound** (SPEC 4).
 6. **Performance editor** (SPEC 5).
@@ -27,6 +27,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 2: opening a file with other instruments | "You decide." Claude Code's choice: it opens unchanged, and other instruments cannot be added. |
 | Stage 2: MuseScore's online features | Leave them all out. |
 | Stage 2: which computer Caleb tries it on | Mac. Windows comes once the Mac version works. |
+| Stage 2 | Approved: "Merge Stage 2 and start Stage 3." |
+| Logo and themes | Caleb's own colors: cream `#faeeda`, navy `#002657` and red `#fc3f3f`. |
+| Stage 3: typing a letter where a note already starts | It replaces the note if the length is the same. A different length goes in alongside. |
+| Stage 3: rests in scores made in MuseScore | They follow the rest rule as soon as the score opens. The file only changes when it is saved. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -94,8 +98,8 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 
 | Item | Choice | Why |
 | --- | --- | --- |
-| Icon and start screen | A forte sign on a colour gradient, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number, 0.2.0 for Stage 2. About shows the MuseScore version it is built on. | |
+| Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -129,12 +133,68 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Macs | One app for Apple and Intel chips. | |
 | Signing | Without a paid Apple certificate. macOS asks to allow the app once, in System Settings > Privacy & Security. | |
 
-## Not done yet, for Stage 3
+## Claude Code's calls in Stage 3 (revisable)
 
-- Typing a letter where a note already is replaces it, as in MuseScore. Whether that should place a note alongside instead is a question for Caleb.
-- The snap spacing has no control on the screen yet. It starts at eighths.
-- MuseScore's voice buttons, menus and shortcuts are still there.
-- Opening a MuseScore file leaves its rests as they are until a measure is edited.
-- A chord moved to the other staff still counts as sounding on the staff it belongs to.
-- Beams over rests are only joined within one layer.
-- When a note is split over a barline, its second half can stand next to another chord of the same length instead of joining it.
+### Colors
+
+| Item | Choice |
+| --- | --- |
+| Light theme | Cream backgrounds, navy text and icons, red for what is selected or switched on. |
+| Dark theme | Navy backgrounds, cream text and icons, the same red. |
+| High contrast themes | Still black and white, as they are meant to be, with Caleb's colors only for text, the focus frame and accents. |
+| Notes and pages | Black on white, as in print. Selected notes are red, whatever their layer. |
+
+### Entering notes with the keyboard (SPEC 3.3)
+
+| Item | Choice |
+| --- | --- |
+| After a note is entered | The cursor goes to the end of that note, also when another note starts sooner. |
+| Arrow keys while entering notes | The cursor goes through the same places as the mouse: the snap positions, every start and end of a note, and every rest that shows. Moving it changes nothing in the score. |
+| Typing a rest (0) | It replaces a note of the same length. Where another note is sounding, a rest would not show, so the cursor moves on by its length. In silence it splits the rest, as in MuseScore. |
+| Clicking with a rest, or Shift+click | It replaces the note of the same length, or else the nearest one to the click that starts there. |
+| MIDI keyboard | Same rules as typing. |
+| Shift+letter | Adds to the chord just entered, as in MuseScore. |
+
+### Selecting with the arrow keys
+
+| Item | Choice |
+| --- | --- |
+| Left and Right | The next thing that shows on the staff, whatever its layer. With several to choose from, the nearest in pitch. |
+| Alt+Up and Alt+Down | Through every note sounding at that moment, then on to the other staff. |
+
+### Rests and tuplets (SPEC 3.2)
+
+| Item | Choice |
+| --- | --- |
+| A chord moved to the other staff | Counts as sounding on both staves, so neither shows a rest there. |
+| Rests inside a tuplet | They hide when a note sounds during any part of them. A tuplet's rest cannot be cut at the point where that note ends. |
+| Starting a tuplet where a note is sounding | It goes in alongside. It only replaces a note as long as the whole tuplet. |
+| Typing in the middle of a tuplet | The note goes into the tuplet, because such a time cannot be written outside of it. |
+| A note split over a barline | Its second half joins a chord of the same length that starts the next measure. |
+| Beams over rests | "Join beams" also joins notes over a rest, whatever layers they are in. |
+
+### Snap spacing
+
+| Item | Choice |
+| --- | --- |
+| Where it is | The magnet button in the note input toolbar: half notes down to 64ths. |
+| How it is kept | One setting for the app, not for each score. It starts at eighths and can be changed while entering notes. Shortcuts can be set for each choice in the preferences. |
+
+### Voices taken off the screen (SPEC 3.1)
+
+The voice buttons, the Voices menu, their shortcuts, the voice numbers in the status bar, the voice section of the selection filter, "Same voice" in the selection dialogs, and the voice choices in the preferences and the parts are gone. For dynamics, the four voice buttons became "Both staves" and "This staff". The rest of the options for dynamics belong to Stage 4.
+
+### Fixes in MuseScore's own code
+
+The random typing test found these with hidden layers on.
+
+- Opening a file could put rests on top of notes, and so lose them, when the first rests of a tuplet were invisible (`Measure::checkMeasure`).
+- A tuplet with nothing visible in it was saved as an empty tuplet, which cannot be opened again (`TWrite::writeTupletStart`).
+- A crash when closing a score in which the only note of a tuplet had been replaced (`RemoveElement::cleanup`).
+- Entering a note after a tuplet in the same layer could remove the tuplet's last rest (`Score::expandVoice`).
+- A note that ran over the end of a tuplet, or was split into tied notes inside one, could lose its place in the tuplet (`Score::makeGap`, `Score::setNoteRest`).
+
+## Known limits
+
+- Making a selected note longer only overwrites the next note when both are in the same hidden layer. What it should do is a question for Caleb.
+- The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.

@@ -217,7 +217,7 @@ static void fillDirectionComboBox(QComboBox* comboBox)
 static void fillDynamicHairpinComboBox(QComboBox* comboBox)
 {
     comboBox->clear();
-    comboBox->addItem(muse::qtrc("notation/editstyle", "Based on voice"), int(DirectionV::AUTO));
+    comboBox->addItem(muse::qtrc("notation/editstyle", "Auto"), int(DirectionV::AUTO));
     comboBox->addItem(muse::qtrc("notation/editstyle", "Above"), int(DirectionV::UP));
     comboBox->addItem(muse::qtrc("notation/editstyle", "Below"), int(DirectionV::DOWN));
 }

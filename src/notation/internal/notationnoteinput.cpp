@@ -86,6 +86,20 @@ NotationNoteInput::NotationNoteInput(const IGetScore* getScore, INotationInterac
             }
         }
     });
+
+    configuration()->snapSpacingChanged().onNotify(this, [this]() {
+        // A part that has not been opened yet has no score
+        if (score() && isNoteInputMode()) {
+            updateSnapSpacing();
+            notifyAboutStateChanged();
+        }
+    });
+}
+
+void NotationNoteInput::updateSnapSpacing()
+{
+    const Duration snap(Fraction(1, configuration()->snapSpacing()));
+    score()->inputState().setSnapDuration(snap.isValid() ? snap : Duration(DurationType::V_EIGHTH));
 }
 
 bool NotationNoteInput::isNoteInputMode() const
@@ -124,6 +138,7 @@ void NotationNoteInput::startNoteInput(NoteInputMethod method, bool focusNotatio
 
     is.setRest(false);
     is.setNoteEntryMode(true);
+    updateSnapSpacing();
 
     const Staff* staff = score()->staff(is.track() / mu::engraving::VOICES);
 

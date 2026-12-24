@@ -186,14 +186,14 @@ FocusableItem {
 
                         StyledTextLabel {
                             width: parent.width
-                            text: qsTrc("inspector", "Combine with voices that share the same stem direction")
+                            text: qsTrc("inspector", "Combine with other chords that share the same stem direction")
                             horizontalAlignment: Text.AlignLeft
                             elide: Text.ElideNone
                             wrapMode: Text.Wrap
                         }
                     }
 
-                    navigationName: "Combine with voices that share the same stem direction"
+                    navigationName: "Combine with other chords that share the same stem direction"
                     navigationPanel: root.navigationPanel
                     navigationRowStart: noteOffsetSection.navigationRowEnd + 1
 

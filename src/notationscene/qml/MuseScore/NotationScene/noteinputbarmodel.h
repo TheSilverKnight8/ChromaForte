@@ -82,7 +82,6 @@ private:
     void updateTieState();
     void updateLvState();
     void updateSlurState();
-    void updateVoicesState();
     void updateArticulationsState();
     void updateRestState();
     void updateAddState();
@@ -93,6 +92,7 @@ private:
 
     muse::uicomponents::MenuItemList makeCrossStaffBeamingItems();
     muse::uicomponents::MenuItemList makeTupletItems();
+    muse::uicomponents::MenuItemList makeSnapSpacingItems();
     muse::uicomponents::MenuItemList makeAddItems();
     muse::uicomponents::MenuItemList makeNotesItems();
     muse::uicomponents::MenuItemList makeIntervalsItems();
@@ -108,7 +108,6 @@ private:
     INotationSelectionPtr selection() const;
     INotationUndoStackPtr undoStack() const;
 
-    int resolveCurrentVoiceIndex() const;
     std::set<SymbolId> resolveCurrentArticulations() const;
     bool resolveRestSelected() const;
     DurationType resolveCurrentDurationType() const;

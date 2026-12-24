@@ -154,7 +154,6 @@ FilterNotesOptions SelectNoteDialog::noteOptions() const
         options.staffEnd = -1;
     }
 
-    options.voice = sameVoice->isChecked() ? static_cast<int>(m_note->voice()) : -1;
     options.system = nullptr;
     if (sameSystem->isChecked()) {
         options.system = m_note->chord()->segment()->system();
