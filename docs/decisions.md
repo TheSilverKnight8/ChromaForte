@@ -6,7 +6,7 @@
 
 Each stage ends at a test checkpoint. Each stage starts with its open questions for Caleb. Caleb has started Stage 1; the later stages are the proposal.
 
-1. **Hidden voices test** (SPEC: Build first). **(built, at its checkpoint)**
+1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting.
 4. **Written markings** (SPEC 3.5).
@@ -22,6 +22,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Workflow | The same as Caleb's other projects. |
 | Stage 1, on MuseScore 4.7.8, with 16 hidden layers for each staff | "Start Stage 1." |
 | Repository | `TheSilverKnight8/ChromaForte`, created by Caleb. |
+| Stage 1 | Approved: "Merge Stage 1 and start Stage 2." |
+| Stage 2: which instruments a score can have | All keyboards: piano by default, with MuseScore's other keyboard instruments still available. |
+| Stage 2: opening a file with other instruments | "You decide." Claude Code's choice: it opens unchanged, and other instruments cannot be added. |
+| Stage 2: MuseScore's online features | Leave them all out. |
+| Stage 2: which computer Caleb tries it on | Mac. Windows comes once the Mac version works. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 

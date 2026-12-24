@@ -1,0 +1,72 @@
+# Builds the Mac version of Chromaforte and puts it on the repository's Releases page.
+#
+# Mac build time comes out of the account's monthly allowance, so this only runs when it is asked for:
+# with "[mac build]" in the message of a pushed commit, or with "Run workflow" on the Actions page.
+
+name: Mac build
+
+on:
+  push:
+    branches: [main, 'stage-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # to add the finished app to the Releases page
+
+concurrency:
+  group: mac-build
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[mac build]')
+    runs-on: macos-26
+    timeout-minutes: 150 # a stuck build must not use up the allowance
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: mac-ccache-${{ github.run_id }}
+          restore-keys: mac-ccache-
+
+      - name: Set up
+        run: |
+          brew install ccache
+          bash buildscripts/ci/tools/setup_ccache_config.sh
+          bash buildscripts/ci/macos/install_qt.sh
+          bash buildscripts/ci/macos/download_dependencies.sh
+
+      - name: Build
+        env:
+          MUSESCORE_MACOS_DEPS_PATH: /Users/runner/musescore_deps_macos
+          CMAKE_OSX_ARCHITECTURES: arm64
+          MUSESCORE_INSTALL_DIR: ../applebuild
+          MUSE_APP_BUILD_MODE: release
+          MUSESCORE_BUILD_NUMBER: ${{ github.run_number }}
+          MUSESCORE_BUILD_VST_MODULE: 'ON'
+        run: |
+          MUSESCORE_REVISION=$(git rev-parse --short=7 HEAD) bash ninja_build.sh -t install
+          ccache -sv
+
+      - name: Save compiler cache
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: mac-ccache-${{ github.run_id }}
+
+      - name: Package
+        run: bash buildscripts/packaging/macOS/package_chromaforte.sh
+
+      - name: Add to the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^set(CHROMAFORTE_VERSION "\(.*\)")/\1/p' version.cmake)
+          TAG="v$VERSION-build$GITHUB_RUN_NUMBER"
+          gh release create "$TAG" applebuild/*.dmg --prerelease --target "$GITHUB_SHA" \
+            --title "Chromaforte $VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes "Test version for Mac. Built from commit $GITHUB_SHA."
