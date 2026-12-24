@@ -1,4 +1,17 @@
-# ![MuseScore Studio](share/icons/musescore_logo_full.png)
+# Chromaforte
+
+A piano score editor in which a staff can hold several layers of notes that look like one.
+
+Chromaforte is a modified version of [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.8. It is not made or supported by MuseScore. Like MuseScore Studio, it is free software under the [GNU General Public License, version 3](LICENSE.txt).
+
+- What it should do: [SPEC.md](SPEC.md)
+- What has been decided so far: [docs/decisions.md](docs/decisions.md)
+
+The rest of this page is MuseScore Studio's own.
+
+---
+
+# MuseScore Studio
 
 Music notation and composition software
 

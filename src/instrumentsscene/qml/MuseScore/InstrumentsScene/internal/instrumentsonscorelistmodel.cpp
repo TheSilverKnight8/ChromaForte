@@ -156,6 +156,11 @@ void InstrumentsOnScoreListModel::load()
     setItems(instruments);
 
     loadOrders();
+
+    if (instruments.isEmpty()) {
+        // A new score starts with a piano
+        addInstruments({ u"piano"_qs });
+    }
 }
 
 void InstrumentsOnScoreListModel::loadOrders()

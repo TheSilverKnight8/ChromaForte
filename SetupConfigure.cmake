@@ -104,6 +104,20 @@ endif()
 if (WIN_PORTABLE)
     set(MUSE_MODULE_UPDATE OFF)
 endif()
+
+if (MUE_CONFIGURATION_IS_APP OR MUE_CONFIGURATION_IS_APPPORTABLE)
+    # Chromaforte has no online features: no accounts, uploads, update checks, online sounds or video lessons
+    set(MUSE_MODULE_CLOUD OFF)
+    set(MUSE_MODULE_LEARN OFF)
+    set(MUSE_MODULE_MUSESAMPLER OFF)
+    set(MUSE_MODULE_UPDATE OFF)
+    set(MUE_BUILD_MUSESOUNDS_MODULE OFF)
+    set(MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT OFF)
+
+    # Previews of score files in Finder: MuseScore's own add-on, which would clash with an installed MuseScore
+    set(MUE_BUILD_MACOS_INTEGRATION OFF)
+endif()
+
 if (OS_IS_FBSD)
     message(WARNING "Not building unsupported chrashpad client on FreeBSD")
     set(MUSE_MODULE_DIAGNOSTICS_CRASHPAD_CLIENT OFF)
@@ -311,6 +325,13 @@ set(MUSE_APP_INSTALL_PREFIX ${CMAKE_INSTALL_PREFIX})
 set(MUSE_APP_INSTALL_NAME ${Mscore_INSTALL_NAME})
 
 include(${MUSE_FRAMEWORK_SRC_PATH}/cmake/MuseSetupConfiguration.cmake)
+
+# In a header of its own, which few files include: a definition for all files would recompile everything at each version
+set(CHROMAFORTE_REVISION "$ENV{CHROMAFORTE_REVISION}")
+if (NOT CHROMAFORTE_REVISION)
+    set(CHROMAFORTE_REVISION "local build")
+endif()
+configure_file(${PROJECT_SOURCE_DIR}/buildscripts/cmake/chromaforte_version.h.in ${PROJECT_BINARY_DIR}/chromaforte_version.h)
 
 ###########################################
 # Subsystem

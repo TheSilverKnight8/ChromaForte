@@ -18,13 +18,17 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>. 
 
-set(MUSE_APP_NAME_HUMAN_READABLE "MuseScore Studio")
-set(MUSE_APP_NAME_MACHINE_READABLE "MuseScoreStudio")
+# Chromaforte's own version. The MuseScore version below is the one it is built on;
+# it is written into files, so that they open in the same version of MuseScore.
+set(CHROMAFORTE_VERSION "0.2.0")
 
-set(MUSE_APP_NAME_HUMAN_READABLE_COMPAT "MuseScore")
-set(MUSE_APP_NAME_MACHINE_READABLE_COMPAT "MuseScore")
+set(MUSE_APP_NAME_HUMAN_READABLE "Chromaforte")
+set(MUSE_APP_NAME_MACHINE_READABLE "Chromaforte")
 
-set(MUSE_APP_GUI_IDENTIFIER org.musescore.${MUSE_APP_NAME_MACHINE_READABLE_COMPAT})
+set(MUSE_APP_NAME_HUMAN_READABLE_COMPAT "Chromaforte")
+set(MUSE_APP_NAME_MACHINE_READABLE_COMPAT "Chromaforte")
+
+set(MUSE_APP_GUI_IDENTIFIER io.github.thesilverknight8.chromaforte)
 
 set(MUSE_APP_VERSION_MAJOR "4")
 set(MUSE_APP_VERSION_MINOR "7")

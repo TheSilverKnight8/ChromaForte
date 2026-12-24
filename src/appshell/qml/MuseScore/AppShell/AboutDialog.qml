@@ -31,9 +31,9 @@ import MuseScore.AppShell
 StyledDialogView {
     id: root
 
-    title: qsTrc("appshell/about", "About MuseScore Studio")
+    title: qsTrc("appshell/about", "About Chromaforte")
 
-    contentHeight: 424
+    contentHeight: 400
     contentWidth: 480
 
     AboutModel {
@@ -59,7 +59,7 @@ StyledDialogView {
                 id: logo
                 Layout.alignment: Qt.AlignHCenter
 
-                source: "resources/mu_logo.svg"
+                source: "resources/chromaforte_logo.svg"
                 sourceSize: Qt.size(100, 100)
 
                 MouseArea {
@@ -83,7 +83,7 @@ StyledDialogView {
 
                 StyledTextLabel {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: qsTrc("appshell/about", "Version:") + " " + aboutModel.museScoreVersion()
+                    text: qsTrc("appshell/about", "Version:") + " " + aboutModel.chromaforteVersion()
                     font: ui.theme.bodyBoldFont
                 }
 
@@ -109,28 +109,10 @@ StyledDialogView {
 
             StyledTextLabel {
                 Layout.fillWidth: true
-                text: {
-                    let museScoreUrl = aboutModel.museScoreUrl()
-
-                    //: %1 will be a link to the MuseScore website
-                    let line1 = qsTrc("appshell/about", "Visit %1 for new versions and more information.")
-                                .arg(`<a href="${museScoreUrl.url}">${museScoreUrl.displayName}</a>`)
-
-                    let line2 = qsTrc("appshell/about", "Get <a href=\"%1\">help</a> with the program or <a href=\"%2\">contribute</a> to its development.")
-                                .arg(aboutModel.museScoreForumUrl().url)
-                                .arg(aboutModel.museScoreContributionUrl().url)
-
-                    return line1 + "<br>" + line2
-                }
-                wrapMode: Text.WordWrap
-                maximumLineCount: 3
-            }
-
-            StyledTextLabel {
-                Layout.fillWidth: true
-
-                text: qsTrc("appshell/about", "For privacy information, see our <a href=\"%1\">privacy policy</a>.")
-                      .arg(aboutModel.museScorePrivacyPolicyUrl().url)
+                //: %1 will be a version number, %2 a link to the MuseScore website
+                text: qsTrc("appshell/about", "Chromaforte is a modified version of MuseScore Studio %1 (%2). It is not made or supported by MuseScore.")
+                      .arg(aboutModel.museScoreVersion())
+                      .arg(`<a href="${aboutModel.museScoreUrl().url}">${aboutModel.museScoreUrl().displayName}</a>`)
 
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3

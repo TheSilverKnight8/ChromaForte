@@ -42,13 +42,15 @@ jobs:
       - name: Build
         env:
           MUSESCORE_MACOS_DEPS_PATH: /Users/runner/musescore_deps_macos
-          CMAKE_OSX_ARCHITECTURES: arm64
+          CMAKE_OSX_ARCHITECTURES: arm64;x86_64 # Macs with Apple chips and with Intel chips
           MUSESCORE_INSTALL_DIR: ../applebuild
           MUSE_APP_BUILD_MODE: release
-          MUSESCORE_BUILD_NUMBER: ${{ github.run_number }}
+          # These two go into every file. They stay the same, so that a build can reuse the previous one.
+          MUSESCORE_BUILD_NUMBER: 1
+          MUSESCORE_REVISION: chromaforte
           MUSESCORE_BUILD_VST_MODULE: 'ON'
         run: |
-          MUSESCORE_REVISION=$(git rev-parse --short=7 HEAD) bash ninja_build.sh -t install
+          CHROMAFORTE_REVISION=$(git rev-parse --short=7 HEAD) bash ninja_build.sh -t install
           ccache -sv
 
       - name: Save compiler cache

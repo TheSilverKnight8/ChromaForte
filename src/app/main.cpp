@@ -115,13 +115,14 @@ int main(int argc, char** argv)
 
 // Can't use MUSE_APP_TITLE until next major release, because this "application name" is used to determine
 // where user settings are stored. Changing it would result in all user settings being lost.
+// Chromaforte uses its own name, so that it does not share settings, scores folder or sessions with MuseScore.
 #ifdef MUSE_APP_UNSTABLE
-    QCoreApplication::setApplicationName("MuseScore4Development");
+    QCoreApplication::setApplicationName("ChromaforteDevelopment");
 #else
-    QCoreApplication::setApplicationName("MuseScore4");
+    QCoreApplication::setApplicationName("Chromaforte");
 #endif
-    QCoreApplication::setOrganizationName("MuseScore");
-    QCoreApplication::setOrganizationDomain("musescore.org");
+    QCoreApplication::setOrganizationName("Chromaforte");
+    QCoreApplication::setOrganizationDomain("chromaforte.thesilverknight8.github.io");
     QCoreApplication::setApplicationVersion(MUSE_APP_VERSION);
 
 #if !defined(Q_OS_WIN) && !defined(Q_OS_DARWIN) && !defined(Q_OS_WASM)
