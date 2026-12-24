@@ -21,6 +21,8 @@
  */
 #include "projectactionscontroller.h"
 
+#include "muse_framework_config.h"
+
 #include <QBuffer>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -83,14 +85,16 @@ void ProjectActionsController::init()
     dispatcher()->reg(this, "file-save-as", [this]() { saveProject(SaveMode::SaveAs); });
     dispatcher()->reg(this, "file-save-a-copy", [this]() { saveProject(SaveMode::SaveCopy); });
     dispatcher()->reg(this, "file-save-selection", [this]() { saveProject(SaveMode::SaveSelection, SaveLocationType::Local); });
-    dispatcher()->reg(this, "file-save-to-cloud", [this]() { saveProject(SaveMode::Save, SaveLocationType::Cloud); });
     dispatcher()->reg(this, "file-save-at", [this](const ActionData& args) { saveProjectAt(args); });
 
+#ifdef MUSE_MODULE_CLOUD
+    dispatcher()->reg(this, "file-save-to-cloud", [this]() { saveProject(SaveMode::Save, SaveLocationType::Cloud); });
     dispatcher()->reg(this, "file-publish", this, &ProjectActionsController::publish);
     dispatcher()->reg(this, "file-share-audio", this, &ProjectActionsController::shareAudio);
+    dispatcher()->reg(this, "file-convert-to-score", this, &ProjectActionsController::convertFileToScore);
+#endif
 
     dispatcher()->reg(this, "file-export", this, &ProjectActionsController::exportScore);
-    dispatcher()->reg(this, "file-convert-to-score", this, &ProjectActionsController::convertFileToScore);
 
     dispatcher()->reg(this, "print", this, &ProjectActionsController::printScore);
 
@@ -163,11 +167,13 @@ bool ProjectActionsController::isUrlSupported(const QUrl& url) const
         return isFileSupported(muse::io::path_t(url));
     }
 
+#ifdef MUSE_MODULE_CLOUD
     if (url.scheme() == MUSESCORE_URL_SCHEME) {
         if (url.host() == OPEN_SCORE_URL_HOSTNAME) {
             return true;
         }
     }
+#endif
 
     return false;
 }
@@ -220,9 +226,11 @@ Ret ProjectActionsController::openProject(const ProjectFile& file)
         return openProject(file.path(), file.displayNameOverride);
     }
 
+#ifdef MUSE_MODULE_CLOUD
     if (file.url.scheme() == MUSESCORE_URL_SCHEME) {
         return openMuseScoreUrl(file.url);
     }
+#endif
 
     return make_ret(Err::UnsupportedUrl);
 }

@@ -21,6 +21,8 @@
  */
 #include "projectuiactions.h"
 
+#include "muse_framework_config.h"
+
 #include "modularity/ioc.h"
 #include "types/translatablestring.h"
 #include "context/shortcutcontext.h"
@@ -76,6 +78,7 @@ const UiActionList ProjectUiActions::m_actions = {
              TranslatableString("action", "Save &selection…"),
              TranslatableString("action", "Save selection")
              ),
+#ifdef MUSE_MODULE_CLOUD
     UiAction("file-save-to-cloud",
              mu::context::UiCtxAny,
              mu::context::CTX_ANY,
@@ -97,6 +100,7 @@ const UiActionList ProjectUiActions::m_actions = {
              TranslatableString("action", "Share on Audio.com"),
              IconCode::Code::SHARE_AUDIO
              ),
+#endif
     UiAction("file-export",
              mu::context::UiCtxAny,
              mu::context::CTX_ANY,
@@ -104,6 +108,7 @@ const UiActionList ProjectUiActions::m_actions = {
              TranslatableString("action", "Export"),
              IconCode::Code::SHARE_FILE
              ),
+#ifdef MUSE_MODULE_CLOUD
     UiAction("file-convert-to-score",
              mu::context::UiCtxAny,
              mu::context::CTX_ANY,
@@ -111,6 +116,7 @@ const UiActionList ProjectUiActions::m_actions = {
              TranslatableString("action", "Convert file"),
              IconCode::Code::IMPORT
              ),
+#endif
     UiAction("project-properties",
              mu::context::UiCtxAny,
              mu::context::CTX_ANY,

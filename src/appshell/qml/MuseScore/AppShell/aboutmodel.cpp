@@ -22,6 +22,7 @@
 #include "aboutmodel.h"
 
 #include "chromaforte_version.h"
+#include "muse_framework_config.h"
 
 #include "translation.h"
 
@@ -43,10 +44,7 @@ QString AboutModel::chromaforteVersion() const
 
 QString AboutModel::museScoreVersion() const
 {
-    QString version = QString::fromStdString(configuration()->museScoreVersion());
-    return application()->unstable()
-           ? muse::qtrc("appshell/about", "Unstable prerelease for %1").arg(version)
-           : version;
+    return QStringLiteral(MUSE_APP_VERSION);
 }
 
 QString AboutModel::museScoreRevision() const

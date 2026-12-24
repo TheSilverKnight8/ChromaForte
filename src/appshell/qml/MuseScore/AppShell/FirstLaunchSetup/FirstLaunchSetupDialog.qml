@@ -70,6 +70,7 @@ StyledDialogView {
         spacing: 24
 
         PageIndicator {
+            visible: count > 1
             Layout.alignment: Qt.AlignCenter
             count: model.numberOfPages
             currentIndex: model.currentPageIndex

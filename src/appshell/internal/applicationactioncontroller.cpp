@@ -38,6 +38,8 @@
 #include "translation.h"
 #include "log.h"
 
+#include "muse_framework_config.h"
+
 using namespace mu::appshell;
 using namespace muse;
 using namespace muse::actions;
@@ -149,13 +151,16 @@ ApplicationActionController::DragTarget ApplicationActionController::dragTarget(
             return DragTarget::SoundFont;
         } else if (extensionInstaller()->isFileSupported(filePath)) {
             return DragTarget::Extension;
-        } else {
+        }
+#ifdef MUSE_MODULE_CLOUD
+        else {
             bool scorePageWithProjectOpen = interactive()->currentUri().val == NOTATION_URI
                                             && globalContext()->currentProject() != nullptr;
             if (!scorePageWithProjectOpen && convertFileToScoreScenario()->isFileSupported(filePath)) {
                 return DragTarget::ConvertibleFile;
             }
         }
+#endif
     }
     return DragTarget::Unknown;
 }

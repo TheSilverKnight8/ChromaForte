@@ -22,6 +22,8 @@
 
 #include "opensaveprojectscenario.h"
 
+#include "muse_framework_config.h"
+
 #include "cloud/clouderrors.h"
 #include "cloud/qml/Muse/Cloud/enums.h"
 #include "engraving/infrastructure/mscio.h"

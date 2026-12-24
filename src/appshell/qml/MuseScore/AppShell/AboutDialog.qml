@@ -33,7 +33,7 @@ StyledDialogView {
 
     title: qsTrc("appshell/about", "About Chromaforte")
 
-    contentHeight: 400
+    contentHeight: 460
     contentWidth: 480
 
     AboutModel {
@@ -80,6 +80,12 @@ StyledDialogView {
             Column {
                 spacing: 8
                 Layout.fillWidth: true
+
+                StyledTextLabel {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: "Chromaforte"
+                    font: ui.theme.titleBoldFont
+                }
 
                 StyledTextLabel {
                     anchors.horizontalCenter: parent.horizontalCenter

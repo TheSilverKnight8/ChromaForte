@@ -106,6 +106,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | New score | Starts with a piano already chosen. MuseScore's 18 keyboard instruments can be added or chosen instead. |
 | Templates | The four piano ones: treble clef, bass clef, grand staff and piano. |
 | Scores with other instruments | Open unchanged, from MuseScore files, MusicXML and MIDI. |
+| Scores that used Muse Sounds | Open and play with MuseScore's basic sounds. Saving them in Chromaforte stores the basic sounds. |
 
 ### Online features left out
 
