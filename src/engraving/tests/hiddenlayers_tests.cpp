@@ -51,6 +51,7 @@
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/system.h"
+#include "engraving/dom/text.h"
 #include "engraving/dom/tie.h"
 #include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tremolotwochord.h"
@@ -71,6 +72,8 @@ using muse::PointF;
 
 static const String DATA_DIR(u"hiddenlayers_data/");
 
+static constexpr int A4 = 69;
+static constexpr int B4 = 71;
 static constexpr int C5 = 72;
 static constexpr int G4 = 67;
 static constexpr int F4 = 65;
@@ -607,6 +610,23 @@ public:
             opened->update();
         }
         return opened;
+    }
+
+    //! The tuplets with a number to be seen
+    static std::vector<const Tuplet*> shownNumbers(const Score* s)
+    {
+        std::vector<const Tuplet*> result;
+        for (const Segment* seg = s->firstSegment(SegmentType::ChordRest); seg; seg = seg->next1(SegmentType::ChordRest)) {
+            for (track_idx_t track = 0; track < s->ntracks(); ++track) {
+                for (const Tuplet* t = seg->cr(track) ? seg->cr(track)->tuplet() : nullptr; t; t = t->tuplet()) {
+                    if (!t->ldata()->isSkipDraw() && !muse::contains(result, t)) {
+                        EXPECT_TRUE(t->number() && !t->number()->ldata()->isSkipDraw());
+                        result.push_back(t);
+                    }
+                }
+            }
+        }
+        return result;
     }
 
     //! Every tuplet, also one without notes: when it starts and what kind it is
@@ -1318,6 +1338,182 @@ TEST_F(Engraving_HiddenLayersTests, longerNoteInATuplet)
     EXPECT_EQ(seen(score), last);
 }
 
+TEST_F(Engraving_HiddenLayersTests, oneTupletNumberForEachSide)
+{
+    cursorTo(Fraction(0, 1));
+    typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+    type(E4, DurationType::V_EIGHTH);
+    type(F4, DurationType::V_EIGHTH);
+    type(G4, DurationType::V_EIGHTH);
+    ASSERT_EQ(shownNumbers(score).size(), 1u);
+    Note* e = noteAt(Fraction(0, 1), E4);
+    Note* f = noteAt(Fraction(1, 12), F4);
+    Note* g = noteAt(Fraction(1, 6), G4);
+
+    // The E below, the others above
+    setLength(e, DurationType::V_QUARTER);
+    ASSERT_EQ(shownNumbers(score).size(), 2u);
+    EXPECT_NE(shownNumbers(score)[0]->isUp(), shownNumbers(score)[1]->isUp());
+
+    // Three layers now, and still not two numbers on one side
+    setLength(e, dotted(DurationType::V_QUARTER));
+    setLength(f, DurationType::V_QUARTER);
+    ASSERT_EQ(tuplets(score).size(), 3u);
+    ASSERT_EQ(shownNumbers(score).size(), 2u);
+    EXPECT_NE(shownNumbers(score)[0]->isUp(), shownNumbers(score)[1]->isUp());
+    EXPECT_EQ(e->chord()->up(), f->chord()->up());
+    EXPECT_NE(f->chord()->up(), g->chord()->up());
+
+    // From the first to the last of the notes it stands for
+    const Tuplet* low = shownNumbers(score)[0]->isUp() ? shownNumbers(score)[1] : shownNumbers(score)[0];
+    EXPECT_TRUE(low->hasBracket());
+    EXPECT_LT(low->pagePos().x() + low->p1().x(), e->pagePos().x() + e->headWidth());
+    EXPECT_GE(low->pagePos().x() + low->p2().x(), f->pagePos().x());
+
+    // What is changed on the number goes for all of them. To the other side: one number is left
+    const std::vector<std::string> before = tuplets(score);
+    score->select(const_cast<Tuplet*>(low));
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->cmdFlip();
+    score->endCmd();
+    EXPECT_EQ(shownNumbers(score).size(), 1u);
+    checkSaveAndOpen(u"34-one-tuplet-number");
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(shownNumbers(score).size(), 2u);
+    EXPECT_EQ(tuplets(score), before);
+
+    // Deleting the number deletes the notes that it stands for
+    low = shownNumbers(score)[0]->isUp() ? shownNumbers(score)[1] : shownNumbers(score)[0];
+    remove(const_cast<Tuplet*>(low));
+    EXPECT_EQ(notes(), std::multiset<std::string> { noteText(Fraction(1, 6), 0, Fraction(1, 8), G4) });
+    EXPECT_EQ(shownNumbers(score).size(), 1u);
+    checkRestRule();
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(notes().size(), 3u);
+    EXPECT_EQ(tuplets(score), before);
+}
+
+TEST_F(Engraving_HiddenLayersTests, typingInTheMiddleOfATuplet)
+{
+    const Fraction second(1, 12);
+    auto start = [&]() {
+        while (score->undoStack()->canUndo()) {
+            score->undoRedo(true, nullptr);
+        }
+        cursorTo(Fraction(0, 1));
+        typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+        type(E4, DurationType::V_EIGHTH);
+        type(F4, DurationType::V_EIGHTH);
+        type(G4, DurationType::V_EIGHTH);
+    };
+    const std::multiset<std::string> triplet {
+        noteText(Fraction(0, 1), 0, Fraction(1, 8), E4), noteText(second, 0, Fraction(1, 8), F4),
+        noteText(Fraction(1, 6), 0, Fraction(1, 8), G4)
+    };
+    auto with = [&](const std::string& added) {
+        std::multiset<std::string> all = triplet;
+        all.insert(added);
+        return all;
+    };
+
+    // Longer, shorter: with the mouse and with the keyboard
+    for (const TDuration& length : { TDuration(DurationType::V_QUARTER), TDuration(DurationType::V_16TH) }) {
+        for (bool withMouse : { true, false }) {
+            start();
+            ASSERT_EQ(notes(), triplet);
+            if (withMouse) {
+                click(second, C5, length);
+            } else {
+                cursorTo(second);
+                type(C5, length);
+            }
+            EXPECT_EQ(notes(), with(noteText(second, 0, length.fraction(), C5)));
+            EXPECT_EQ(noteAt(second, C5)->chord()->actualTicks(), length.fraction() * Fraction(2, 3));
+            EXPECT_EQ(tuplets(score).size(), 2u);
+            EXPECT_EQ(shownNumbers(score).size(), 2u);
+            EXPECT_EQ(cursor(), second + length.fraction() * Fraction(2, 3));
+            checkRestRule();
+            checkSaveAndOpen(u"35-typed-in-tuplet");
+            score->undoRedo(true, nullptr);
+            EXPECT_EQ(notes(), triplet);
+            EXPECT_EQ(tuplets(score).size(), 1u);
+            score->undoRedo(false, nullptr);
+            EXPECT_EQ(notes(), with(noteText(second, 0, length.fraction(), C5)));
+            ASSERT_FALSE(HasFailure());
+        }
+    }
+
+    // The next one goes on in the same tuplet
+    start();
+    cursorTo(second);
+    type(C5, DurationType::V_16TH);
+    type(B4, DurationType::V_16TH);
+    type(A4, DurationType::V_EIGHTH);
+    EXPECT_EQ(notes(), (std::multiset<std::string> {
+        noteText(Fraction(0, 1), 0, Fraction(1, 8), E4), noteText(second, 0, Fraction(1, 8), F4),
+        noteText(second, 0, Fraction(1, 16), C5), noteText(Fraction(1, 8), 0, Fraction(1, 16), B4),
+        noteText(Fraction(1, 6), 0, Fraction(1, 8), A4) // the same length as the G: takes its place, as everywhere
+    }));
+    EXPECT_EQ(tuplets(score).size(), 2u);
+
+    // Longer than the rest of the tuplet: it goes on after it
+    start();
+    cursorTo(second);
+    type(C5, DurationType::V_HALF);
+    std::multiset<std::string> all = with(noteText(second, 0, Fraction(1, 4), C5));
+    all.insert(noteText(Fraction(1, 4), 0, Fraction(1, 4), C5));
+    EXPECT_EQ(notes(), all);
+    EXPECT_TRUE(noteAt(second, C5)->tieFor());
+    checkTies();
+    checkRestRule();
+
+    // The same length joins with the mouse and replaces with the keyboard, as does a rest
+    start();
+    click(second, C5, DurationType::V_EIGHTH);
+    EXPECT_EQ(notes(), with(noteText(second, 0, Fraction(1, 8), C5)));
+    EXPECT_EQ(tuplets(score).size(), 1u);
+    start();
+    cursorTo(second);
+    type(C5, DurationType::V_EIGHTH);
+    EXPECT_EQ(notes().size(), 3u);
+    EXPECT_EQ(tuplets(score).size(), 1u);
+    start();
+    cursorTo(second);
+    typeRest(DurationType::V_EIGHTH);
+    EXPECT_EQ(notes().size(), 2u);
+    EXPECT_EQ(tuplets(score).size(), 1u);
+
+    // A tuplet that is typed there goes in alongside too
+    start();
+    cursorTo(second);
+    typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+    EXPECT_EQ(notes(), triplet);
+    type(C5, DurationType::V_EIGHTH);
+    EXPECT_EQ(notes(), with(noteText(second, 0, Fraction(1, 8), C5)));
+    EXPECT_EQ(noteAt(second, C5)->chord()->actualTicks(), Fraction(1, 18));
+    checkRestRule();
+    checkSaveAndOpen(u"35-tuplet-typed-in-tuplet");
+
+    // So does one that is filled under a note written with the same length
+    for (bool withMouse : { true, false }) {
+        while (score->undoStack()->canUndo()) {
+            score->undoRedo(true, nullptr);
+        }
+        click(Fraction(0, 1), E4, DurationType::V_EIGHTH);
+        cursorTo(Fraction(0, 1));
+        typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+        if (withMouse) {
+            click(Fraction(0, 1), C5, DurationType::V_EIGHTH);
+        } else {
+            type(C5, DurationType::V_EIGHTH);
+        }
+        ASSERT_TRUE(noteAt(Fraction(0, 1), E4) && noteAt(Fraction(0, 1), C5));
+        EXPECT_EQ(noteAt(Fraction(0, 1), E4)->chord()->actualTicks(), Fraction(1, 8));
+        EXPECT_EQ(noteAt(Fraction(0, 1), C5)->chord()->actualTicks(), Fraction(1, 12));
+        checkRestRule();
+    }
+}
+
 TEST_F(Engraving_HiddenLayersTests, longerNoteInATupletInATuplet)
 {
     cursorTo(Fraction(0, 1));
@@ -1642,9 +1838,11 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
         default: {
             const int pitch = pitches[pick(int(pitches.size()))] - (staffIdx ? 12 : 0);
             const Segment* segment = score->tick2segment(tick, true, SegmentType::ChordRest);
-            const Chord* same = segment ? hiddenlayers::chordOfLength(segment, staffIdx, length.fraction()) : nullptr;
-            const size_t replaced = same ? same->notes().size() : 0;
             const track_idx_t track = hiddenlayers::trackForNewNote(score, staffIdx, tick, length.fraction());
+            const ChordRest* same = segment && track != muse::nidx && segment->cr(track) && segment->cr(track)->isChord()
+                                    ? segment->cr(track) : nullptr;
+            ASSERT_TRUE(!same || same->ticks() == length.fraction()) << "after change " << i;
+            const size_t replaced = same ? toChord(same)->notes().size() : 0;
             const bool inTuplet = segment && track != muse::nidx && segment->cr(track) && segment->cr(track)->tuplet();
             type(pitch, length);
             if (track == muse::nidx) {
@@ -1654,7 +1852,7 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
             }
             ASSERT_TRUE(noteAt(tick, pitch, staffIdx)) << "after change " << i << ": length " << length.fraction().toString().toStdString()
                                                        << " at " << tick.toString().toStdString();
-            if (!inTuplet && !same) {
+            if (!same) {
                 const std::multiset<std::string> notesAfter = notes();
                 ASSERT_TRUE(std::includes(notesAfter.begin(), notesAfter.end(), notesBefore.begin(), notesBefore.end()))
                     << "after change " << i;

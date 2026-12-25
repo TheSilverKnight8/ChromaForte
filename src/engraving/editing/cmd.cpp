@@ -731,12 +731,21 @@ void Score::expandVoice(Segment* s, track_idx_t track)
 //! Hidden layers: a new tuplet starts at the cursor. It takes the place of a note of its whole length, as in MuseScore.
 void Score::prepareTupletInput()
 {
-    if (!m_is.isValid() || !hiddenlayers::appliesTo(this, m_is.staffIdx(), m_is.tick()) || (m_is.cr() && m_is.cr()->tuplet())) {
+    if (!m_is.isValid() || !hiddenlayers::appliesTo(this, m_is.staffIdx(), m_is.tick())) {
         return;
     }
+    const Fraction length = m_is.duration().fraction();
+    if (Tuplet* tuplet = m_is.cr() ? m_is.cr()->tuplet() : nullptr) {
+        // In a tuplet: the same at a time that cannot be written outside of it, when the new one has room there
+        const Fraction end = m_is.tick() + actualTicks(length, tuplet, m_is.cr()->staff()->timeStretch(m_is.tick()));
+        if (!hiddenlayers::isTupletTick(tuplet->measure(), m_is.tick()) || end > tuplet->endTick()) {
+            return;
+        }
+    }
     hiddenlayers::prepareInput(m_is);
-    const track_idx_t track = hiddenlayers::trackForNewNote(this, m_is.staffIdx(), m_is.tick(), m_is.duration().fraction());
+    const track_idx_t track = hiddenlayers::trackForNewNote(this, m_is.staffIdx(), m_is.tick(), length);
     if (track != muse::nidx) {
+        hiddenlayers::addTupletForNewNote(this, m_is.staffIdx(), m_is.tick(), track);
         m_is.setTrack(track);
     }
 }
@@ -5389,7 +5398,7 @@ void Score::cmdAddPitch(int step, bool addFlag, bool insert)
         // Replaces a note of the same length. Any other note stays, and the new one goes in alongside.
         hiddenlayers::prepareInput(m_is);
         pos.segment = m_is.segment();
-        putNote(pos, hiddenlayers::chordOfLength(pos.segment, pos.staffIdx, m_is.duration().fraction()) != nullptr);
+        putNote(pos, hiddenlayers::chordForNewNote(pos.segment, pos.staffIdx, m_is.duration().fraction()) != nullptr);
     } else if (inputState().usingNoteEntryMethod(NoteEntryMethod::REPITCH)) {
         repitchNote(pos, !addFlag);
     } else {

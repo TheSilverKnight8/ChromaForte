@@ -29,6 +29,7 @@
 #include "chord.h"
 #include "engravingitem.h"
 #include "factory.h"
+#include "hiddenlayers.h"
 #include "measure.h"
 #include "note.h"
 #include "rest.h"
@@ -599,6 +600,14 @@ PropertyValue Tuplet::getProperty(Pid propertyId) const
         break;
     }
     return DurationElement::getProperty(propertyId);
+}
+
+//! Hidden layers: the number of this tuplet can stand for others too, and they all stay alike
+void Tuplet::undoChangeProperty(Pid id, const PropertyValue& v, PropertyFlags ps)
+{
+    for (Tuplet* tuplet : hiddenlayers::tupletsWithOneNumber(this)) {
+        tuplet->DurationElement::undoChangeProperty(id, v, ps);
+    }
 }
 
 //---------------------------------------------------------

@@ -38,6 +38,7 @@
 #include "select.h"
 #include "slur.h"
 #include "staff.h"
+#include "text.h"
 #include "tie.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
@@ -304,6 +305,43 @@ Side side(const Tuplet* tuplet)
         }
     }
     return up < 0 || (up == 0 && isUnderNotes) ? Side::DOWN : Side::UP;
+}
+
+//! Whether two tuplets have the same length and number of notes at the same time, and so have those around them
+static bool isSameKind(const Tuplet* a, const Tuplet* b)
+{
+    for (; a && b; a = a->tuplet(), b = b->tuplet()) {
+        if (a->tick() != b->tick() || a->ticks() != b->ticks() || a->ratio() != b->ratio()) {
+            return false;
+        }
+    }
+    return !a && !b;
+}
+
+std::vector<Tuplet*> tupletsWithOneNumber(Tuplet* tuplet)
+{
+    const Fraction tick = tuplet->tick();
+    if (!enabled() || !tuplet->measure() || !appliesTo(tuplet->score(), tuplet->staffIdx(), tick)) {
+        return { tuplet };
+    }
+    std::vector<Tuplet*> all;
+    const track_idx_t strack = staff2track(tuplet->staffIdx());
+    const Segment* segment = tuplet->measure()->findSegment(SegmentType::ChordRest, tick);
+    for (track_idx_t track = strack; segment && track < strack + VOICES; ++track) {
+        for (Tuplet* t = segment->cr(track) ? segment->cr(track)->tuplet() : nullptr; t; t = t->tuplet()) {
+            if (isSameKind(t, tuplet) && t->isUp() == tuplet->isUp() && t->vStaffIdx() == tuplet->vStaffIdx()) {
+                all.push_back(t);
+            }
+        }
+    }
+    if (!muse::contains(all, tuplet)) {
+        return { tuplet };
+    }
+    // The number goes with the one that has notes at both ends, if there is one: a beam can take the place of its bracket
+    std::stable_partition(all.begin(), all.end(), [](const Tuplet* t) {
+        return !t->elements().empty() && t->elements().front()->isChord() && t->elements().back()->isChord();
+    });
+    return all;
 }
 
 bool isLower(const ChordRest* cr)
@@ -574,6 +612,65 @@ static bool isFree(const Score* score, track_idx_t track, const Fraction& from, 
     return true;
 }
 
+//! Whether no note of this layer sounds between these times in the measure, apart from the given one
+static bool hasNoNotes(const Measure* measure, track_idx_t track, const Fraction& from, const Fraction& to, const Chord* except = nullptr)
+{
+    for (const Segment* s = measure->first(SegmentType::ChordRest); s && s->tick() < to; s = s->next(SegmentType::ChordRest)) {
+        const ChordRest* cr = s->cr(track);
+        if (cr && cr->isChord() && cr != except && cr->endTick() > from) {
+            return false;
+        }
+    }
+    return true;
+}
+
+//! The first tuplet with a note or rest that starts here
+static Tuplet* tupletAt(const Segment* segment, staff_idx_t staffIdx)
+{
+    for (track_idx_t track = staff2track(staffIdx); segment && track < staff2track(staffIdx + 1); ++track) {
+        if (ChordRest* cr = segment->cr(track); cr && cr->tuplet()) {
+            return cr->tuplet();
+        }
+    }
+    return nullptr;
+}
+
+//! The chord of the same length that starts here, or else rests of a tuplet with room for the length. Or nidx.
+static track_idx_t placeOfLength(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks)
+{
+    track_idx_t place = muse::nidx;
+    Fraction length;
+    for (track_idx_t track = staff2track(staffIdx); segment && track < staff2track(staffIdx + 1); ++track) {
+        const ChordRest* cr = segment->cr(track);
+        if (cr && cr->tuplet() && fitsInTuplet(segment, track, ticks)) {
+            place = track;
+            length = actualTicks(ticks, cr->tuplet(), cr->staff()->timeStretch(cr->tick()));
+            break;
+        }
+    }
+    for (track_idx_t track = staff2track(staffIdx); segment && track < staff2track(staffIdx + 1); ++track) {
+        const ChordRest* cr = segment->cr(track);
+        if (cr && cr->isChord() && cr->ticks() == ticks && (place == muse::nidx || cr->actualTicks() == length)) {
+            return track;
+        }
+    }
+    return place;
+}
+
+Chord* chordForNewNote(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks)
+{
+    const track_idx_t track = placeOfLength(segment, staffIdx, ticks);
+    ChordRest* cr = track == muse::nidx ? nullptr : segment->cr(track);
+    return cr && cr->isChord() ? toChord(cr) : nullptr;
+}
+
+track_idx_t trackForNewTupletRest(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks)
+{
+    const track_idx_t place = placeOfLength(segment, staffIdx, ticks);
+    const Tuplet* tuplet = place == muse::nidx ? tupletAt(segment, staffIdx) : nullptr;
+    return tuplet ? tuplet->track() : place;
+}
+
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks)
 {
     const Measure* measure = score->tick2measure(tick);
@@ -583,21 +680,39 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
     const track_idx_t strack = staff2track(staffIdx);
     const Segment* segment = measure->findSegment(SegmentType::ChordRest, tick);
 
-    // A note of the same length starts here: the new note joins its chord
-    if (const Chord* chord = chordOfLength(segment, staffIdx, ticks)) {
-        return chord->track();
+    // A note of the same length starts here: the new note joins its chord. Or rests of a tuplet are here with room for it.
+    if (const track_idx_t place = placeOfLength(segment, staffIdx, ticks); place != muse::nidx) {
+        return place;
     }
 
-    // Rests of a tuplet are here with room for the new note: it goes into the tuplet. So does any note in the middle
-    // of a tuplet, at a time that cannot be written outside of it.
-    const bool needsTuplet = isTupletTick(measure, tick);
-    for (track_idx_t track = strack; segment && track < strack + VOICES; ++track) {
-        const ChordRest* cr = segment->cr(track);
-        if (cr && cr->tuplet() && (needsTuplet || fitsInTuplet(segment, track, ticks))) {
-            return track;
+    if (isTupletTick(measure, tick)) {
+        // In the middle of a tuplet, at a time that cannot be written outside of it
+        Tuplet* tuplet = tupletAt(segment, staffIdx);
+        if (!tuplet) {
+            return muse::nidx;
         }
-    }
-    if (needsTuplet) {
+        const Tuplet* top = tuplet;
+        while (top->tuplet()) {
+            top = top->tuplet();
+        }
+        Fraction etick = tick + actualTicks(ticks, tuplet, score->staff(staffIdx)->timeStretch(tick));
+        if (etick > tuplet->endTick()) {
+            etick = top->endTick() + ticks; // it goes on after the tuplet, at most this far
+        }
+        // The rests of a tuplet are here, and no note is in the way
+        for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+            const ChordRest* cr = segment->cr(track);
+            if (cr && cr->isRest() && cr->tuplet() && hasNoNotes(measure, track, tick, cr->topTuplet()->endTick())
+                && (etick <= cr->topTuplet()->endTick() || isFree(score, track, cr->topTuplet()->endTick(), etick))) {
+                return track;
+            }
+        }
+        // Otherwise it needs a tuplet of the same kind in another layer: see addTupletForNewNote()
+        for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+            if (isFree(score, track, top->tick(), std::max(etick, top->endTick()))) {
+                return track;
+            }
+        }
         return muse::nidx;
     }
 
@@ -678,29 +793,6 @@ static void moveToLayer(Chord* chord, track_idx_t track)
     changeLayer(chord, track);
 }
 
-//! Whether two tuplets have the same length and number of notes at the same time, and so have those around them
-static bool isSameKind(const Tuplet* a, const Tuplet* b)
-{
-    for (; a && b; a = a->tuplet(), b = b->tuplet()) {
-        if (a->tick() != b->tick() || a->ticks() != b->ticks() || a->ratio() != b->ratio()) {
-            return false;
-        }
-    }
-    return !a && !b;
-}
-
-//! Whether no other note of this layer sounds between these times
-static bool hasNoOtherNotes(const Chord* chord, track_idx_t track, const Fraction& from, const Fraction& to)
-{
-    for (const Segment* s = chord->measure()->first(SegmentType::ChordRest); s && s->tick() < to; s = s->next(SegmentType::ChordRest)) {
-        const ChordRest* cr = s->cr(track);
-        if (cr && cr->isChord() && cr != chord && cr->endTick() > from) {
-            return false;
-        }
-    }
-    return true;
-}
-
 //! The rest where this note could be in a tuplet of the same kind in another layer, with room for it until the given time
 static Rest* placeInOtherTuplet(const Chord* chord, const Fraction& end)
 {
@@ -708,39 +800,35 @@ static Rest* placeInOtherTuplet(const Chord* chord, const Fraction& end)
     for (track_idx_t track = strack; track < strack + VOICES; ++track) {
         ChordRest* cr = chord->segment()->cr(track);
         if (track != chord->track() && cr && cr->isRest() && isSameKind(cr->tuplet(), chord->tuplet())
-            && hasNoOtherNotes(chord, track, chord->tick(), end)) {
+            && hasNoNotes(chord->measure(), track, chord->tick(), end, chord)) {
             return toRest(cr);
         }
     }
     return nullptr;
 }
 
-//! A tuplet of the same kind in another layer, with rests only. Undoable. Of the tuplets in it, it gets only the one with
-//! the given note.
-static void addTupletLike(const Tuplet* original, track_idx_t track, const Chord* chord, Tuplet* around = nullptr)
+//! A tuplet of the same kind in another layer, with rests only. Undoable. Of the tuplets in it, it gets only the one that
+//! has the given one, if any.
+static void addTupletLike(const Tuplet* original, track_idx_t track, const Tuplet* inner, Tuplet* around = nullptr)
 {
     Measure* measure = original->measure();
-    Tuplet* tuplet = Factory::createTuplet(measure);
+    Tuplet* tuplet = Factory::copyTuplet(*original);
     tuplet->setParent(measure);
-    tuplet->setRatio(original->ratio());
-    tuplet->setTicks(original->ticks());
-    tuplet->setBaseLen(original->baseLen());
-    tuplet->setTick(original->tick());
-    tuplet->setNumberType(original->numberType());
-    tuplet->setPropertyFlags(Pid::NUMBER_TYPE, original->propertyFlags(Pid::NUMBER_TYPE));
-    tuplet->setBracketType(original->bracketType());
-    tuplet->setPropertyFlags(Pid::BRACKET_TYPE, original->propertyFlags(Pid::BRACKET_TYPE));
-    tuplet->setVisible(original->visible());
+    if (original->number()) {
+        Text* number = original->number()->clone(); // with its font
+        number->setParent(tuplet);
+        tuplet->setNumber(number);
+    }
     tuplet->setTrack(track);
     tuplet->setTuplet(around);
     const std::vector<DurationElement*> elements = original->elements();
     for (const DurationElement* e : elements) {
-        bool hasChord = false;
-        for (const Tuplet* t = chord->tuplet(); t; t = t->tuplet()) {
-            hasChord |= t == e;
+        bool isAround = false;
+        for (const Tuplet* t = inner; t; t = t->tuplet()) {
+            isAround |= t == e;
         }
-        if (hasChord) {
-            addTupletLike(toTuplet(e), track, chord, tuplet);
+        if (isAround) {
+            addTupletLike(toTuplet(e), track, inner, tuplet);
             continue;
         }
         Fraction tick = e->tick();
@@ -774,6 +862,23 @@ static void moveToTuplet(Chord* chord, Rest* place)
     score->undoRemoveElement(place);
     changeLayer(chord, track, to);
     score->undoAddCR(rest, chord->measure(), chord->tick());
+}
+
+void addTupletForNewNote(Score* score, staff_idx_t staffIdx, const Fraction& tick, track_idx_t track)
+{
+    const Measure* measure = score->tick2measure(tick);
+    const Segment* segment = measure ? measure->findSegment(SegmentType::ChordRest, tick) : nullptr;
+    const Tuplet* tuplet = tupletAt(segment, staffIdx);
+    if (!tuplet || !isTupletTick(measure, tick) || (segment->cr(track) && segment->cr(track)->tuplet())) {
+        return;
+    }
+    const KeepCursor keepCursor(measure);
+    const Tuplet* top = tuplet;
+    while (top->tuplet()) {
+        top = top->tuplet();
+    }
+    removeRests(measure, track, top->tick(), top->endTick());
+    addTupletLike(top, track, tuplet);
 }
 
 static bool hasNotes(const Tuplet* tuplet)
@@ -826,7 +931,7 @@ void joinTuplets(Chord* chord)
 //! Before a note in a tuplet is made longer, up to the given time
 static bool makeRoomInTuplet(Chord* chord, const Fraction& end)
 {
-    if (hasNoOtherNotes(chord, chord->track(), chord->tick(), end)) {
+    if (hasNoNotes(chord->measure(), chord->track(), chord->tick(), end, chord)) {
         return true;
     }
     Rest* place = placeInOtherTuplet(chord, end);
@@ -837,7 +942,7 @@ static bool makeRoomInTuplet(Chord* chord, const Fraction& end)
         for (track_idx_t track = strack; !place && track < strack + VOICES; ++track) {
             if (isFree(score, track, top->tick(), top->endTick())) {
                 removeRests(chord->measure(), track, top->tick(), top->endTick());
-                addTupletLike(top, track, chord);
+                addTupletLike(top, track, chord->tuplet());
                 place = toRest(chord->segment()->cr(track));
             }
         }
@@ -935,6 +1040,7 @@ std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& note
     if (track == muse::nidx) {
         return {};
     }
+    addTupletForNewNote(score, staffIdx, from, track);
     std::vector<Note*> added;
     score->setNoteRest(score->tick2measure(from)->undoGetSegment(SegmentType::ChordRest, from), track,
                        notes.front()->noteVal(), end - from);

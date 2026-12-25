@@ -144,6 +144,8 @@ public:
     EngravingObject* propertyDelegate(Pid id) const override;
     PropertyValue getProperty(Pid propertyId) const override;
     bool setProperty(Pid propertyId, const PropertyValue& v) override;
+    void undoChangeProperty(Pid id, const PropertyValue& v, PropertyFlags ps) override;
+    using EngravingObject::undoChangeProperty;
     PropertyValue propertyDefault(Pid id) const override;
 
     bool needStartEditingAfterSelecting() const override { return true; }

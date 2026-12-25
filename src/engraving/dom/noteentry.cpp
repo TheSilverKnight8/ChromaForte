@@ -194,6 +194,7 @@ Note* Score::addPitch(NoteVal& nval, bool addFlag, InputState* externalInputStat
         if (newTrack == muse::nidx) {
             return nullptr;
         }
+        hiddenlayers::addTupletForNewNote(this, is.staffIdx(), is.tick(), newTrack);
         is.setTrack(newTrack);
     }
 
@@ -377,7 +378,7 @@ track_idx_t Score::trackForInput(staff_idx_t staffIdx, const Fraction& tick, int
     if (m_is.rest() || replace) {
         // Rests, and notes that replace one, go where a note starts here: the one of the same length, or else the closest
         const Segment* segment = tick2segment(tick, false, SegmentType::ChordRest);
-        if (const Chord* chord = hiddenlayers::chordOfLength(segment, staffIdx, m_is.duration().fraction())) {
+        if (const Chord* chord = hiddenlayers::chordForNewNote(segment, staffIdx, m_is.duration().fraction())) {
             return chord->track();
         }
         track_idx_t closest = muse::nidx;
@@ -418,6 +419,9 @@ Ret Score::putNote(const Position& position, bool replace)
             return make_ret(Ret::Code::UnknownError);
         }
         s = s->measure()->undoGetSegment(SegmentType::ChordRest, tick);
+        if (!m_is.rest()) {
+            hiddenlayers::addTupletForNewNote(this, p.staffIdx, tick, track);
+        }
         p.segment = s;
         m_is.setTrack(track);
     } else {

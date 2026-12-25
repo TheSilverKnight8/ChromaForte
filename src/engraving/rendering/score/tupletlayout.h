@@ -42,6 +42,7 @@ public:
 
 private:
     static void createNumber(Tuplet* item, LayoutContext& ctx);
+    static std::vector<Tuplet*> tupletsWithOneNumber(Tuplet* item);
     static void computeDirection(Tuplet* item);
     static void computeStartEndCR(Tuplet* item, const ChordRest** cr1, const ChordRest** cr2);
     static void layoutBracket(Tuplet* item, const ChordRest* cr1, const ChordRest* cr2, LayoutContext& ctx);

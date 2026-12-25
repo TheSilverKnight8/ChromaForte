@@ -2816,10 +2816,10 @@ static void tupletStart(const Tuplet* const t, const int number, const bool need
     }
     tupletTag += u" bracket=";
     tupletTag += t->hasBracket() ? u"\"yes\"" : u"\"no\"";
-    if (t->numberType() == TupletNumberType::SHOW_RELATION) {
-        tupletTag += u" show-number=\"both\"";
-    } else if (t->numberType() == TupletNumberType::NO_TEXT) {
+    if (t->numberType() == TupletNumberType::NO_TEXT || t->ldata()->isSkipDraw()) {
         tupletTag += u" show-number=\"none\"";
+    } else if (t->numberType() == TupletNumberType::SHOW_RELATION) {
+        tupletTag += u" show-number=\"both\"";
     }
     if (t->direction() != engraving::DirectionV::AUTO) {
         if (t->direction() == engraving::DirectionV::UP) {
