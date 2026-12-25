@@ -80,6 +80,7 @@ qt_add_qml_module(appshell_qml
         platform/AppButtonBackground.qml
         platform/AppMenuBar.qml
         platform/PlatformMenuBar.qml
+        PerformancePage/PerformancePage.qml
         PublishPage/PublishPage.qml
         PublishPage/PublishToolBar.qml
         WelcomeDialog.qml

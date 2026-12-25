@@ -41,7 +41,11 @@ static constexpr muse::ui::UiContext UiCtxDialogOpened = muse::ui::UiCtxDialogOp
 
 // application-specific contexts
 static constexpr muse::ui::UiContext UiCtxPublishOpened = "UiCtxPublishOpened";
+static constexpr muse::ui::UiContext UiCtxPerformanceOpened = "UiCtxPerformanceOpened";
 static constexpr muse::ui::UiContext UiCtxDevToolsOpened = "UiCtxDevToolsOpened";
+
+//! For actions that work while the score is open for editing, and in the Performance tab too: they do not change the sheet music
+static constexpr muse::ui::UiContext UiCtxProjectOrPerformanceOpened = "UiCtxProjectOrPerformanceOpened";
 }
 
 #endif // MU_CONTEXT_UICONTEXT_H

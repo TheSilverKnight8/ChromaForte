@@ -356,9 +356,11 @@ void AbstractNotationPaintView::onLoadNotation(INotationPtr)
         });
     }
 
-    async::Async::call(this, [this](){
-        forceFocusIn();
-    });
+    if (!m_performanceMode) {
+        async::Async::call(this, [this](){
+            forceFocusIn();
+        });
+    }
 
     scheduleRedraw();
 
@@ -546,7 +548,7 @@ void AbstractNotationPaintView::onNoteInputStateChanged()
 {
     TRACEFUNC;
 
-    setAcceptHoverEvents(isNoteEnterMode());
+    setAcceptHoverEvents(isNoteEnterMode() && !m_performanceMode);
     updateLoopMarkers();
     updateShadowNoteVisibility();
     scheduleRedraw();
@@ -681,7 +683,7 @@ void AbstractNotationPaintView::paint(QPainter* qp)
 
     painter->setWorldTransform(m_matrix * guiScalingCompensation);
 
-    bool isPrinting = publishMode() || m_inputController->readonly();
+    bool isPrinting = publishMode() || (m_inputController->readonly() && !m_performanceMode);
     notation()->painting()->paintView(painter, toLogical(rect), isPrinting);
 
     const ui::UiContext& uiCtx = uiContextResolver()->currentUiContext();
@@ -1247,6 +1249,13 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
     TRACEFUNC;
     forceFocusIn();
 
+    if (m_performanceMode) {
+        m_performancePressPos = event->position();
+        m_performanceLastPos = event->position();
+        m_isPerformanceDragging = false;
+        return;
+    }
+
     if (isInited()) {
         m_inputController->mousePressEvent(event);
     }
@@ -1255,6 +1264,17 @@ void AbstractNotationPaintView::mousePressEvent(QMouseEvent* event)
 void AbstractNotationPaintView::mouseMoveEvent(QMouseEvent* event)
 {
     TRACEFUNC;
+    if (m_performanceMode) {
+        const QPointF pos = event->position();
+        if (isInited() && (m_isPerformanceDragging || (pos - m_performancePressPos).manhattanLength() > 4)) {
+            m_isPerformanceDragging = true;
+            const QPointF moved = (pos - m_performanceLastPos) / currentScaling();
+            m_performanceLastPos = pos;
+            moveCanvas(moved.x(), moved.y());
+        }
+        return;
+    }
+
     if (isInited()) {
         m_inputController->mouseMoveEvent(event);
     }
@@ -1265,6 +1285,10 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
     TRACEFUNC;
     forceFocusIn();
 
+    if (m_performanceMode) {
+        return;
+    }
+
     if (isInited()) {
         m_inputController->mouseDoubleClickEvent(event);
     }
@@ -1272,6 +1296,20 @@ void AbstractNotationPaintView::mouseDoubleClickEvent(QMouseEvent* event)
 
 void AbstractNotationPaintView::mouseReleaseEvent(QMouseEvent* event)
 {
+    if (m_performanceMode) {
+        if (isInited() && !m_isPerformanceDragging && event->button() == Qt::LeftButton) {
+            const INotationInteractionPtr interaction = notationInteraction();
+            const float hitWidth = notationConfiguration()->selectionProximity() * 0.5 / currentScaling();
+            EngravingItem* item = interaction->hitElement(toLogical(event->position()), hitWidth);
+            if (item && item->isNote()) {
+                interaction->select({ item });
+            } else {
+                interaction->clearSelection();
+            }
+        }
+        return;
+    }
+
     if (isInited()) {
         m_inputController->mouseReleaseEvent(event);
     }
@@ -1293,7 +1331,7 @@ void AbstractNotationPaintView::hoverLeaveEvent(QHoverEvent* event)
 
 bool AbstractNotationPaintView::shortcutOverride(QKeyEvent* event)
 {
-    if (isInited()) {
+    if (isInited() && !m_performanceMode) {
         return m_inputController->shortcutOverrideEvent(event);
     }
 
@@ -1302,7 +1340,7 @@ bool AbstractNotationPaintView::shortcutOverride(QKeyEvent* event)
 
 void AbstractNotationPaintView::keyPressEvent(QKeyEvent* event)
 {
-    if (isInited()) {
+    if (isInited() && !m_performanceMode) {
         m_inputController->keyPressEvent(event);
     }
 
@@ -1316,7 +1354,7 @@ void AbstractNotationPaintView::keyPressEvent(QKeyEvent* event)
 
 void AbstractNotationPaintView::keyReleaseEvent(QKeyEvent* event)
 {
-    if (isInited()) {
+    if (isInited() && !m_performanceMode) {
         m_inputController->keyReleaseEvent(event);
     }
 }
@@ -1430,6 +1468,24 @@ void AbstractNotationPaintView::setReadonly(bool readonly)
     }
 
     emit readonlyChanged();
+}
+
+bool AbstractNotationPaintView::performanceMode() const
+{
+    return m_performanceMode;
+}
+
+void AbstractNotationPaintView::setPerformanceMode(bool on)
+{
+    if (m_performanceMode == on) {
+        return;
+    }
+
+    m_performanceMode = on;
+    setReadonly(on);
+    setFlag(ItemAcceptsDrops, !on);
+
+    emit performanceModeChanged();
 }
 
 void AbstractNotationPaintView::clear()

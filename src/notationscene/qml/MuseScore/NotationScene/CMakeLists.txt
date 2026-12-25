@@ -96,6 +96,8 @@ qt_add_qml_module(notationscene_qml
         percussionpanel/percussionpanelpadlistmodel.h
         percussionpanel/percussionpanelpadmodel.cpp
         percussionpanel/percussionpanelpadmodel.h
+        performance/performanceview.cpp
+        performance/performanceview.h
         pianokeyboard/pianokeyboardcontroller.cpp
         pianokeyboard/pianokeyboardcontroller.h
         pianokeyboard/pianokeyboardpanelcontextmenumodel.cpp
@@ -195,6 +197,7 @@ qt_add_qml_module(notationscene_qml
         percussionpanel/PercussionPanelPadContent.qml
         percussionpanel/PercussionPanelToolBar.qml
         PercussionPanelPadSwapDialog.qml
+        PerformancePanel.qml
         PianoKeyboardPanel.qml
         SelectionFilterPanel.qml
         SelectMeasuresCountDialog.qml
@@ -294,6 +297,7 @@ target_include_directories(notationscene_qml PRIVATE
     elementpopups
     internal
     percussionpanel
+    performance
     pianokeyboard
     selectionfilter
     styledialog

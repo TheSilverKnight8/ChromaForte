@@ -40,6 +40,7 @@ FocusScope {
     property alias name: notationView.objectName
     property alias publishMode: notationView.publishMode
     property alias readOnly: notationView.readOnly
+    property alias performanceMode: notationView.performanceMode
 
     property alias paintView: notationView
 
