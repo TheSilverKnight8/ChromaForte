@@ -1471,39 +1471,39 @@ const UiActionList NotationUiActions::s_actions = {
              TranslatableString("action", "Reset entire score to default layout")
              ),
     UiAction("zoomin",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom in"),
              TranslatableString("action", "Zoom in"),
              IconCode::Code::ZOOM_IN
              ),
     UiAction("zoomout",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom out"),
              TranslatableString("action", "Zoom out"),
              IconCode::Code::ZOOM_OUT
              ),
     UiAction("zoom100",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom to 100%"),
              TranslatableString("action", "Zoom to 100%")
              ),
     UiAction("zoom-page-width",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom to page width"),
              TranslatableString("action", "Zoom to page width")
              ),
     UiAction("zoom-whole-page",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom to whole page"),
              TranslatableString("action", "Zoom to whole page")
              ),
     UiAction("zoom-two-pages",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_NOTATION_OPENED,
              TranslatableString("action", "Zoom to two pages"),
              TranslatableString("action", "Zoom to two pages")
@@ -2648,14 +2648,14 @@ const UiActionList NotationUiActions::s_scoreConfigActions = {
 
 const UiActionList NotationUiActions::s_undoRedoActions = {
     UiAction("action://notation/undo",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_DISABLED,
              TranslatableString("action", "Undo"),
              TranslatableString("action", "Undo"),
              IconCode::Code::UNDO
              ),
     UiAction("action://notation/redo",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_DISABLED,
              TranslatableString("action", "Redo"),
              TranslatableString("action", "Redo"),

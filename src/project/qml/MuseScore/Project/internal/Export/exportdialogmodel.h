@@ -84,6 +84,8 @@ class ExportDialogModel : public QAbstractListModel, public QQmlParserStatus, pu
     Q_ENUM(ViewMode);
     Q_PROPERTY(ViewMode viewMode READ viewMode WRITE setViewMode NOTIFY viewModeChanged FINAL)
 
+    Q_PROPERTY(bool hasPerformance READ hasPerformance CONSTANT)
+    Q_PROPERTY(bool exportPerformance READ exportPerformance WRITE setExportPerformance NOTIFY exportPerformanceChanged)
     Q_PROPERTY(int sampleRate READ sampleRate WRITE setSampleRate NOTIFY sampleRateChanged)
     Q_PROPERTY(int bitRate READ bitRate WRITE setBitRate NOTIFY bitRateChanged)
     Q_PROPERTY(QVariantList availableSampleFormats READ availableSampleFormats NOTIFY availableSampleFormatsChanged)
@@ -185,6 +187,10 @@ public:
     void setViewMode(ViewMode v);
 
     Q_INVOKABLE QList<int> availableSampleRates() const;
+    bool hasPerformance() const;
+    bool exportPerformance() const;
+    void setExportPerformance(bool on);
+
     int sampleRate() const;
     void setSampleRate(int sampleRate);
 
@@ -262,6 +268,7 @@ signals:
     void viewModeChanged(ViewMode v);
 
     void availableSampleRatesChanged();
+    void exportPerformanceChanged();
     void sampleRateChanged(int sampleRate);
     void availableBitRatesChanged();
     void bitRateChanged(int bitRate);

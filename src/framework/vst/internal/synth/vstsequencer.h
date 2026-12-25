@@ -58,6 +58,7 @@ private:
     int32_t noteIndex(const mpe::pitch_level_t pitchLevel) const;
     float noteTuning(const mpe::NoteEvent& noteEvent, const int noteIdx) const;
     float noteVelocityFraction(const mpe::NoteEvent& noteEvent) const;
+    float writtenVelocityFraction(const mpe::NoteEvent& noteEvent) const;
     float expressionLevel(const mpe::dynamic_level_t dynamicLevel) const;
     float pitchBendLevel(const mpe::pitch_level_t pitchLevel) const;
 

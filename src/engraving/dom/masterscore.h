@@ -52,6 +52,7 @@ class TempoMap;
 class TimeSigMap;
 class UndoStack;
 class AutomationController;
+class Performance;
 
 class MidiMapping
 {
@@ -102,6 +103,7 @@ public:
     TempoMap* tempomap() const override { return m_tempomap; }
     muse::async::Channel<ScoreChanges> changesChannel() const override { return m_changesChannel; }
     IAutomation* automation() const override;
+    Performance* performance() const { return m_performance.get(); }
 
     bool playlistDirty() const override { return m_playlistDirty; }
     void setPlaylistDirty() override;
@@ -218,6 +220,7 @@ private:
     RepeatList* m_expandedRepeatList = nullptr;
     RepeatList* m_nonExpandedRepeatList = nullptr;
     AutomationController* m_automationController = nullptr;
+    std::unique_ptr<Performance> m_performance;
     bool m_expandRepeats = true;
     bool m_playlistDirty = true;
     std::vector<Excerpt*> m_excerpts;

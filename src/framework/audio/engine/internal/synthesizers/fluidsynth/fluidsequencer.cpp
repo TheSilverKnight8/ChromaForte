@@ -355,6 +355,19 @@ tuning_t FluidSequencer::noteTuning(const mpe::NoteEvent& noteEvent, const int n
 
 velocity_t FluidSequencer::noteVelocity(const mpe::NoteEvent& noteEvent) const
 {
+    const float change = noteEvent.expressionCtx().velocityChange;
+    if (RealIsNull(change)) {
+        return writtenVelocity(noteEvent);
+    }
+
+    // 1 is the softest a note can be: 0 would mean that the key goes up
+    constexpr int STEP = 1 << 9; // from 7 to 16 bits
+    const int velocity = writtenVelocity(noteEvent) + static_cast<int>(RealRound(change * 127, 0)) * STEP;
+    return static_cast<velocity_t>(std::clamp(velocity, STEP, std::numeric_limits<midi::velocity_t>::max() + 0));
+}
+
+velocity_t FluidSequencer::writtenVelocity(const mpe::NoteEvent& noteEvent) const
+{
     static constexpr midi::velocity_t MAX_SUPPORTED_VELOCITY = std::numeric_limits<midi::velocity_t>::max();
 
     const mpe::ExpressionContext& expressionCtx = noteEvent.expressionCtx();

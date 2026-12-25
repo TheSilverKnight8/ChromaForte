@@ -364,6 +364,11 @@ float VstSequencer::noteTuning(const mpe::NoteEvent& noteEvent, const int noteId
 
 float VstSequencer::noteVelocityFraction(const mpe::NoteEvent& noteEvent) const
 {
+    return std::clamp(writtenVelocityFraction(noteEvent) + noteEvent.expressionCtx().velocityChange, 0.f, 1.f);
+}
+
+float VstSequencer::writtenVelocityFraction(const mpe::NoteEvent& noteEvent) const
+{
     const mpe::ExpressionContext& expressionCtx = noteEvent.expressionCtx();
 
     if (expressionCtx.velocityOverride.has_value()) {

@@ -37,6 +37,7 @@ using namespace muse::ui;
 
 static const muse::Uri HOME_PAGE_URI("musescore://home");
 static const muse::Uri NOTATION_PAGE_URI("musescore://notation");
+static const muse::Uri PERFORMANCE_PAGE_URI("musescore://performance");
 static const muse::Uri PUBLISH_PAGE_URI("musescore://publish");
 static const muse::Uri DEVTOOLS_PAGE_URI("musescore://devtools");
 
@@ -44,6 +45,7 @@ static const muse::Uri EXTENSIONS_DIALOG_URI("muse://extensions/viewer");
 
 static const QString NOTATION_NAVIGATION_PANEL("ScoreView");
 static const QString BRAILLE_NAVIGATION_PANEL("BrailleView");
+static const QString PERFORMANCE_NAVIGATION_PANEL("PerformanceView");
 
 constexpr int CURRENT_URI_CHANGED_TIMEOUT = 500; // msec
 
@@ -112,6 +114,10 @@ UiContext UiContextResolver::resolveCurrentUiContext() const
         return context::UiCtxProjectOpened;
     }
 
+    if (currentUri == PERFORMANCE_PAGE_URI) {
+        return context::UiCtxPerformanceOpened;
+    }
+
     if (currentUri == PUBLISH_PAGE_URI) {
         return context::UiCtxPublishOpened;
     }
@@ -134,6 +140,10 @@ bool UiContextResolver::match(const muse::ui::UiContext& currentCtx, const muse:
 {
     if (actCtx == context::UiCtxAny) {
         return true;
+    }
+
+    if (actCtx == context::UiCtxProjectOrPerformanceOpened) {
+        return currentCtx == context::UiCtxPerformanceOpened || match(currentCtx, context::UiCtxProjectOpened);
     }
 
     UiContext currCtx = currentCtx;
@@ -196,6 +206,15 @@ bool UiContextResolver::isShortcutContextAllowed(const std::string& scContext) c
 
     if (CTX_DISABLED == scContext) {
         return false;
+    }
+
+    //! NOTE In the Performance tab, only the actions with UiCtxProjectOrPerformanceOpened or UiCtxAny are enabled.
+    //! Those keep their shortcuts.
+    if (currentUiContext() == context::UiCtxPerformanceOpened) {
+        const INavigationPanel* panel = navigationController()->activePanel();
+        const bool isFocused = !panel || panel->name() == NOTATION_NAVIGATION_PANEL || panel->name() == PERFORMANCE_NAVIGATION_PANEL;
+        return scContext == CTX_ANY || scContext == CTX_NOTATION_OPENED
+               || scContext == (isFocused ? CTX_NOTATION_FOCUSED : CTX_NOT_NOTATION_FOCUSED);
     }
 
     if (CTX_NOTATION_OPENED == scContext) {

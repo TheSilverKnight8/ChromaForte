@@ -80,6 +80,7 @@ void AppShellModule::resolveImports()
         ir->registerPageUri(Uri("musescore://notation"));
         ir->registerPageUri(Uri("musescore://notation/review"));
         ir->registerPageUri(Uri("musescore://sequencer"));
+        ir->registerPageUri(Uri("musescore://performance"));
         ir->registerPageUri(Uri("musescore://publish"));
         ir->registerPageUri(Uri("musescore://devtools"));
 

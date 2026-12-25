@@ -70,6 +70,9 @@ class AbstractNotationPaintView : public muse::uicomponents::QuickPaintedView, p
 
     Q_PROPERTY(bool readOnly READ readonly WRITE setReadonly NOTIFY readonlyChanged)
 
+    //! In the Performance tab: the sheet music can be moved around and its notes can be selected, nothing else
+    Q_PROPERTY(bool performanceMode READ performanceMode WRITE setPerformanceMode NOTIFY performanceModeChanged)
+
     muse::GlobalInject<INotationConfiguration> notationConfiguration;
     muse::GlobalInject<INotationSceneConfiguration> configuration;
     muse::GlobalInject<engraving::IEngravingConfiguration> engravingConfiguration;
@@ -159,6 +162,9 @@ public:
     bool readonly() const;
     void setReadonly(bool readonly);
 
+    bool performanceMode() const;
+    void setPerformanceMode(bool on);
+
 signals:
     void showContextMenuRequested(int elementType, const QPointF& viewPos);
     void hideContextMenuRequested();
@@ -180,6 +186,7 @@ signals:
     void isMainViewChanged(bool isMainView);
 
     void readonlyChanged();
+    void performanceModeChanged();
 
 protected:
     INotationPtr notation() const;
@@ -294,6 +301,10 @@ private:
     qreal m_previousHorizontalScrollPosition = 0;
 
     bool m_readonly = false;
+    bool m_performanceMode = false;
+    QPointF m_performancePressPos;
+    QPointF m_performanceLastPos;
+    bool m_isPerformanceDragging = false;
     bool m_publishMode = false;
     int m_lastAcceptedKey = -1;
     bool m_isMainView = false;

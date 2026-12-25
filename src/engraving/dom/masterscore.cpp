@@ -34,6 +34,7 @@
 #include "engravingproject.h"
 
 #include "automation/internal/automationcontroller.h"
+#include "performance/performance.h"
 
 #include "barline.h"
 #include "excerpt.h"
@@ -69,6 +70,7 @@ MasterScore::MasterScore(const muse::modularity::ContextPtr& iocCtx, std::weak_p
     m_tempomap    = new TempoMap;
     m_sigmap      = new TimeSigMap();
     m_automationController = new AutomationController();
+    m_performance = std::make_unique<Performance>(this);
     m_expandedRepeatList  = new RepeatList(this);
     m_nonExpandedRepeatList = new RepeatList(this);
     setMasterScore(this);

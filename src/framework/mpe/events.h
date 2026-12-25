@@ -85,13 +85,15 @@ struct ExpressionContext
     dynamic_level_t nominalDynamicLevel = MIN_DYNAMIC_LEVEL;
     ExpressionCurve expressionCurve;
     std::optional<float> velocityOverride;
+    float velocityChange = 0.f; // Chromaforte: from the performance, added to the velocity
 
     bool operator==(const ExpressionContext& other) const
     {
         return articulations == other.articulations
                && nominalDynamicLevel == other.nominalDynamicLevel
                && expressionCurve == other.expressionCurve
-               && velocityOverride == velocityOverride;
+               && velocityOverride == velocityOverride
+               && velocityChange == other.velocityChange;
     }
 };
 

@@ -608,6 +608,7 @@ static mpe::ExpressionContext makeExpressionContext()
     origin.nominalDynamicLevel = 2;
     origin.expressionCurve.insert({ 56, 68 });
     origin.velocityOverride = std::make_optional<float>(0.6);
+    origin.velocityChange = 0.25f;
     return origin;
 }
 
@@ -619,7 +620,8 @@ TEST_F(Audio_RpcPackerTests, MPE_ExpressionContext)
                  origin.articulations,
                  origin.nominalDynamicLevel,
                  origin.expressionCurve,
-                 origin.velocityOverride);
+                 origin.velocityOverride,
+                 origin.velocityChange);
 
     ByteArray data = rpc::RpcPacker::pack(origin);
 

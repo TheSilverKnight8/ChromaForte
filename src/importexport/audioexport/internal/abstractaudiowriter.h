@@ -64,12 +64,16 @@ protected:
 
 private:
     void doWrite(const QString& path, const muse::audio::SoundTrackFormat& format);
+    void restorePerformance();
 
     UnitType unitTypeFromOptions(const Options& options) const;
 
     muse::Progress m_progress;
     bool m_isCompleted = false;
     muse::Ret m_writeRet;
+
+    notation::INotationPtr m_performedNotation;
+    bool m_wasPerformanceActive = false;
 };
 }
 

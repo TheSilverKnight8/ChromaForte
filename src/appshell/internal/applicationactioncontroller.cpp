@@ -440,7 +440,7 @@ void ApplicationActionController::doGlobalPaste()
 
 void ApplicationActionController::doGlobalUndo()
 {
-    if (hasProjectAndIsFocused()) {
+    if (hasProjectAndIsFocused() || uiContextResolver()->currentUiContext() == context::UiCtxPerformanceOpened) {
         dispatcher()->dispatch("action://notation/undo");
     } else {
         // resolve other actions
@@ -449,7 +449,7 @@ void ApplicationActionController::doGlobalUndo()
 
 void ApplicationActionController::doGlobalRedo()
 {
-    if (hasProjectAndIsFocused()) {
+    if (hasProjectAndIsFocused() || uiContextResolver()->currentUiContext() == context::UiCtxPerformanceOpened) {
         dispatcher()->dispatch("action://notation/redo");
     } else {
         // resolve other actions

@@ -10,8 +10,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
 4. **Written markings** (SPEC 3.5). **(done, merged)**
-5. **Sound** (SPEC 4). **(in progress)**
-6. **Performance editor** (SPEC 5).
+5. **Sound** (SPEC 4). **(done, merged)**
+6. **Performance editor** (SPEC 5). **(in progress)**
 7. **Piano roll** (SPEC 6).
 8. **Tuning** from Caleb's use.
 
@@ -40,6 +40,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 5: which of Salamander's two tunings | As recorded. |
 | Stage 5: recording quality in the download | 16-bit, with every recording kept. |
 | Stage 5: scores saved with MuseScore's basic piano sound | They switch to Salamander when they open. The file only changes when it is saved, and the basic sound can still be picked in the Mixer. |
+| Stage 5 | Approved: "Merge Stage 5 and start Stage 6." |
+| Stage 6: layout of the Performance tab | The sheet music on top, for finding your place, and not editable there. Below it the tempo curve, a bar for each note, and a loudness strip. |
+| Stage 6: where the performance is heard | Only in the Performance tab. The Score tab plays the score as written. Audio export asks which of the two to export. |
+| Stage 6: repeated sections | Shown in the order they are played, so each time can be shaped separately. |
+| Stage 6: performances in one score | One, saved in the same file. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -108,7 +113,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -305,8 +310,49 @@ The random marking test found these with hidden layers on. It adds, moves and de
 | Item | Choice | Why |
 | --- | --- | --- |
 | The recordings | Fetched from the `sfzinstruments` repository and converted each time the app is built. One fixed version, which git checks. | They are too large for this repository. |
-| The player | sfizz 1.2.3, kept in this repository, with one repair from its newer versions: a fast export could cut notes short. | |
+| The player | sfizz 1.2.3, kept in this repository, with two repairs: a fast export could cut notes short, and Apple's newer compiler rejected four lines. | |
 | Credits | About shows those of Salamander. The licenses of the player and the piano are installed next to the sounds. | CC BY 3.0 asks for credit. |
+
+## Claude Code's calls in Stage 6 (revisable)
+
+### The performance (SPEC 5)
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| What is saved | For each note only what differs from the score: earlier or later, longer or shorter, louder or softer. For the tempo curve, its points. | When the score changes, the performance follows. A note under a new *forte* gets louder, and keeps its own difference. |
+| Earlier or later | Saved in parts of a beat, shown in milliseconds. | It grows and shrinks with the tempo. |
+| Notes that are deleted | Their part of the performance goes with them, and undo brings back both. | |
+| Older scores, and scores without a performance | Nothing is added to the file. | |
+| Undo | One undo history for the score and the performance. | They are one file. |
+| Ornaments, tremolos and tied notes | They are one bar. Everything in it moves together. | |
+| Repeats turned off in the playback settings | Each measure is shown once, and plays as its first time. | |
+| MIDI export | The score as written. | Only audio was asked for. |
+
+### The tempo curve
+
+| Item | Choice |
+| --- | --- |
+| Range | 40% to 160% of the written tempo. Tempo markings on the score keep working under it. |
+| Shape | Smooth through the points, and never past them. It starts and ends at 100% until those two points are moved. |
+| Where points go | Anywhere. Close to a note, a beat or a sixteenth they go exactly there. |
+| Pedals, breaths, pauses, the count-in and loops | They follow the curve. |
+
+### The Performance tab
+
+| Item | Choice |
+| --- | --- |
+| Values | A strip between the sheet music and the note bars shows the exact values of what is selected, to type over. It has a button to set notes back to as written. |
+| Several notes | Shift-click, drag a box around them, or select all. They change together. When the end of one is dragged, all get longer or shorter by the same percentage. |
+| Finding your place | A click on a note in the sheet music selects its bar, and the other way around. In a repeat, it is the time that is nearest to the playback position, or to what is shown. |
+| Playback position | It goes to the note that is clicked or changed, as in the Score tab. A click on the measure numbers puts it anywhere. |
+| Keys and menus | Play, undo, save and zoom work. Everything that would change the sheet music is off while the tab is open. |
+| Audio export | When the score has a performance, the export window has a choice "Version". It starts at what the open tab plays. |
+
+### How it is built
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| MuseScore's own tempo curves | Not used. Chromaforte stays on MuseScore 4.7.8. | They are in MuseScore's next version, which is not released, and they are drawn on the score itself. |
 
 ## Known limits
 
