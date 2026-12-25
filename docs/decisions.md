@@ -9,8 +9,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
-4. **Written markings** (SPEC 3.5). **(in progress)**
-5. **Sound** (SPEC 4).
+4. **Written markings** (SPEC 3.5). **(done, merged)**
+5. **Sound** (SPEC 4). **(in progress)**
 6. **Performance editor** (SPEC 5).
 7. **Piano roll** (SPEC 6).
 8. **Tuning** from Caleb's use.
@@ -35,6 +35,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Making a selected note longer, up to the next note | The next note stays and the two overlap. |
 | Stage 4: crescendo and diminuendo hairpins | Same as dynamics: one staff by default, with the option to apply them to both. |
 | Stage 4: una corda, tre corde and the sostenuto pedal | Added to the Keyboard palette, and they play back. Una corda is a softer version of the normal sound. |
+| Stage 4 | Approved: "Merge and start Stage 5." |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -254,6 +255,14 @@ The random marking test found these with hidden layers on. It adds, moves and de
 - Opening a file could make an accent end too early or be missed by a hairpin (`hiddenlayers::prepareAfterReading`).
 - A tuplet with a rest that does not show could come back with wrong rests and beams (the same function).
 - A note in a tuplet could be made longer than the tuplet (`Score::splitGapToMeasureBoundaries`), or be put on top of a tuplet inside it (`Score::makeGap`).
+
+## Stage 5: what was found out (SPEC 8: can the app play Salamander's files directly?)
+
+- No. MuseScore's own player (FluidSynth) opens `.sf2` and `.sf3` files. Salamander Grand comes as an `.sfz` file with 641 recordings: 16 loudness levels, and separate recordings for key release, pedal noise and string resonance.
+- An open-source `.sfz` player, sfizz 1.2.3 (BSD 2-Clause license, allowed in a GPL app), was tried in the build container and plays it: all 16 loudness levels, the whole keyboard, the sustain pedal and the sostenuto pedal.
+- FreePats offers the same piano as one `.sf2` file (296 MB). The `.sf2` format has no recordings that start when a key is let go.
+- License: Creative Commons Attribution 3.0, both on FreePats and in the `sfzinstruments/SalamanderGrandPiano` repository. The author is Alexander Holm; the retuned version is by Markus Fiedler and the `.sfz` version by kinwie.
+- Size: 713 MB as published (48 kHz, 24-bit). About 160 MB in 16-bit, estimated from every 16th file.
 
 ## Known limits
 
