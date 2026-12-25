@@ -84,6 +84,8 @@ s_builtInArticulationsValues = {
     { u"accent", { 1.2, 100 } },
     { u"marcato", { 1.44, 100 } },
     { u"sforzato", { 1.69, 100 } },
+    { u"stress", { 1.1, 100 } },
+    { u"unstress", { 0.9, 100 } },
 };
 
 struct CollectNoteParams {

@@ -77,6 +77,14 @@ mpe::ArticulationTypeSet SymbolsMetaParser::symbolToArticulations(SymId symId, O
         types.emplace(mpe::ArticulationType::Marcato);
         types.emplace(mpe::ArticulationType::Tenuto);
         break;
+    case SymId::articStressAbove:
+    case SymId::articStressBelow:
+        types.emplace(mpe::ArticulationType::Stress);
+        break;
+    case SymId::articUnstressAbove:
+    case SymId::articUnstressBelow:
+        types.emplace(mpe::ArticulationType::Unstress);
+        break;
     case SymId::articSoftAccentAbove:
     case SymId::articSoftAccentBelow:
         types.emplace(mpe::ArticulationType::SoftAccent);
@@ -356,6 +364,12 @@ mpe::ArticulationTypeSet SymbolsMetaParser::symbolToArticulations(SymId symId, O
     case SymId::ornamentMordent:
     case SymId::ornamentPinceCouperin:
         types.emplace(mpe::ArticulationType::LowerMordent);
+        break;
+    case SymId::ornamentPrecompMordentUpperPrefix:
+        types.emplace(mpe::ArticulationType::MordentWithUpperPrefix);
+        break;
+    case SymId::ornamentPrecompSlide:
+        types.emplace(mpe::ArticulationType::Slide);
         break;
     case SymId::ornamentDownMordent:
         types.emplace(mpe::ArticulationType::DownMordent);

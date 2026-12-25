@@ -59,6 +59,7 @@
 #include "engraving/compat/midi/compatmidirender.h"
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/playbackmodel.h"
+#include "engraving/types/symnames.h"
 
 #include "mpe/internal/articulationprofilesrepository.h"
 
@@ -1966,7 +1967,8 @@ TEST_F(Engraving_HiddenLayersTests, everyMarkingChangesThePlayback)
         { SymId::articAccentStaccatoAbove, "accent-staccato" }, { SymId::articMarcatoStaccatoAbove, "marcato-staccato" },
         { SymId::articSoftAccentAbove, "soft accent" }, { SymId::articMarcatoTenutoAbove, "marcato-tenuto" },
         { SymId::articStaccatissimoStrokeAbove, "staccatissimo stroke" }, { SymId::articStaccatissimoWedgeAbove, "staccatissimo wedge" },
-        { SymId::articTenutoAccentAbove, "tenuto-accent" },
+        { SymId::articTenutoAccentAbove, "tenuto-accent" }, { SymId::articStressAbove, "stress" },
+        { SymId::articUnstressAbove, "unstress" },
     };
     for (const auto& [symbol, name] : articulations) {
         Articulation* a = Factory::createArticulation(score->dummy()->chord());
@@ -1983,7 +1985,8 @@ TEST_F(Engraving_HiddenLayersTests, everyMarkingChangesThePlayback)
         { SymId::ornamentPrallMordent, "prall mordent" }, { SymId::ornamentLinePrall, "line prall" },
         { SymId::ornamentUpPrall, "up prall" }, { SymId::ornamentUpMordent, "up mordent" },
         { SymId::ornamentDownMordent, "down mordent" }, { SymId::ornamentPrallDown, "prall down" },
-        { SymId::ornamentPrallUp, "prall up" }, 
+        { SymId::ornamentPrallUp, "prall up" }, { SymId::ornamentPrecompMordentUpperPrefix, "mordent with upper prefix" },
+        { SymId::ornamentPrecompSlide, "slide" },
     };
     for (const auto& [symbol, name] : ornaments) {
         Ornament* o = Factory::createOrnament(score->dummy()->chord());
@@ -2143,6 +2146,125 @@ TEST_F(Engraving_HiddenLayersTests, longerNoteThatIsTied)
     checkTies();
     EXPECT_NEAR(soundOf(play(), E4).length, 2000, 110);
     checkSaveAndOpen(u"29-longer-tied-note");
+}
+
+//! Marks that MuseScore shows but does not play
+TEST_F(Engraving_HiddenLayersTests, stressAndUnstress)
+{
+    click(Fraction(0, 1), C4, DurationType::V_WHOLE);
+    click(Fraction(0, 1), C5, DurationType::V_QUARTER);
+    Note* note = noteAt(Fraction(0, 1), C5);
+    const Sound plain = soundOf(play(), C5);
+
+    auto with = [&](std::vector<SymId> symbols) {
+        for (SymId symbol : symbols) {
+            Articulation* a = Factory::createArticulation(score->dummy()->chord());
+            a->setSymId(symbol);
+            drop(a, note);
+        }
+        const std::vector<Sound> sounds = play();
+        EXPECT_EQ(soundOf(sounds, C4).loudest, plain.loudest); // the notes around it stay as they are
+        while (!note->chord()->articulations().empty()) {
+            remove(note->chord()->articulations().back());
+        }
+        return soundOf(sounds, C5);
+    };
+    // One level is a step like the one from mf to f. An accent is two.
+    const int level = muse::mpe::DYNAMIC_LEVEL_STEP;
+    EXPECT_EQ(with({ SymId::articAccentAbove }).loudest, plain.loudest + 2 * level);
+    EXPECT_EQ(with({ SymId::articStressAbove }).loudest, plain.loudest + level);
+    EXPECT_EQ(with({ SymId::articStressBelow }).loudest, plain.loudest + level);
+    EXPECT_EQ(with({ SymId::articUnstressAbove }).loudest, plain.loudest - level);
+    EXPECT_EQ(with({ SymId::articUnstressBelow }).loudest, plain.loudest - level);
+    EXPECT_EQ(with({ SymId::articStressAbove }).length, plain.length);
+    EXPECT_EQ(with({ SymId::articUnstressAbove }).length, plain.length);
+    // Together with a staccato dot
+    EXPECT_EQ(with({ SymId::articStressAbove, SymId::articStaccatoAbove }).loudest, plain.loudest + level);
+    EXPECT_LT(with({ SymId::articStressAbove, SymId::articStaccatoAbove }).length, plain.length);
+    EXPECT_EQ(with({ SymId::articUnstressAbove, SymId::articStaccatoAbove }).loudest, plain.loudest - level);
+}
+
+TEST_F(Engraving_HiddenLayersTests, ornamentsFitTheirNote)
+{
+    // The pitches in the order in which they are played, and how long each one is, in shares of the note
+    auto played = [this](SymId symbol, int pitch, const TDuration& duration) {
+        click(Fraction(0, 1), pitch, duration);
+        Note* note = noteAt(Fraction(0, 1), pitch);
+        Ornament* o = Factory::createOrnament(score->dummy()->chord());
+        o->setSymId(symbol);
+        drop(o, note);
+        const std::vector<Sound> sounds = play();
+        remove(note);
+        return sounds;
+    };
+    auto pitches = [](const std::vector<Sound>& sounds, size_t count) {
+        std::vector<int> result;
+        for (size_t i = 0; i < std::min(sounds.size(), count); ++i) {
+            result.push_back(sounds[i].pitch);
+        }
+        return result;
+    };
+    using Pitches = std::vector<int>;
+
+    // The slide: from a third below, in the scale, on the beat
+    std::vector<Sound> slide = played(SymId::ornamentPrecompSlide, C5, DurationType::V_HALF);
+    EXPECT_EQ(pitches(slide, 9), (Pitches { 69, 71, 72 }));
+    EXPECT_EQ(slide.front().start, 0);
+    EXPECT_NEAR(slide.back().start, 125, 2);
+    EXPECT_EQ(pitches(played(SymId::ornamentPrecompSlide, E4, DurationType::V_HALF), 9), (Pitches { 60, 62, 64 }));
+    EXPECT_EQ(pitches(played(SymId::ornamentPrecompSlide, C5, DurationType::V_16TH), 9), (Pitches { 69, 71, 72 }));
+
+    // The mordent with upper prefix: the note above is held, then a trill
+    const std::vector<Sound> trill = played(SymId::ornamentPrecompMordentUpperPrefix, C5, DurationType::V_HALF);
+    EXPECT_EQ(pitches(trill, 6), (Pitches { 74, 72, 74, 72, 74, 72 }));
+    EXPECT_NEAR(trill[0].length, 375, 10);
+    EXPECT_LT(trill[2].length, 125);
+    EXPECT_EQ(trill.back().pitch, C5);
+
+    // Two that start in the same way, and one that ends with a held note
+    const std::vector<Sound> down = played(SymId::ornamentDownMordent, C5, DurationType::V_HALF);
+    EXPECT_EQ(pitches(down, 3), (Pitches { 74, 72, 74 }));
+    EXPECT_NEAR(down[0].length, 375, 10);
+    EXPECT_EQ(pitches(played(SymId::ornamentLinePrall, C5, DurationType::V_HALF), 3), (Pitches { 76, 74, 72 }));
+    EXPECT_EQ(pitches(played(SymId::ornamentLinePrall, E4, DurationType::V_HALF), 3), (Pitches { 67, 65, 64 }));
+    const std::vector<Sound> prallDown = played(SymId::ornamentPrallDown, C5, DurationType::V_WHOLE);
+    EXPECT_EQ(prallDown.back().pitch, C5);
+    EXPECT_NEAR(prallDown.back().length, 375, 10);
+    EXPECT_EQ(prallDown[prallDown.size() - 2].pitch, 71);
+
+    // On a note of any length: one note after the other, up to the end of the written note and no further
+    const std::vector<SymId> all = {
+        SymId::ornamentTrill, SymId::ornamentTurn, SymId::ornamentTurnInverted, SymId::ornamentTurnSlash, SymId::ornamentMordent,
+        SymId::ornamentShortTrill, SymId::ornamentTremblement, SymId::ornamentPrallMordent, SymId::ornamentLinePrall,
+        SymId::ornamentUpPrall, SymId::ornamentUpMordent, SymId::ornamentDownMordent, SymId::ornamentPrallDown,
+        SymId::ornamentPrallUp, SymId::ornamentPrecompMordentUpperPrefix, SymId::ornamentPrecompSlide
+    };
+    const std::vector<std::pair<TDuration, int> > durations = {
+        { DurationType::V_WHOLE, 2000 }, { dotted(DurationType::V_HALF), 1500 }, { DurationType::V_HALF, 1000 },
+        { dotted(DurationType::V_QUARTER), 750 }, { DurationType::V_QUARTER, 500 }, { dotted(DurationType::V_EIGHTH), 375 },
+        { DurationType::V_EIGHTH, 250 }, { dotted(DurationType::V_16TH), 187 }, { DurationType::V_16TH, 125 },
+        { DurationType::V_32ND, 62 }, { DurationType::V_64TH, 31 }
+    };
+    for (SymId symbol : all) {
+        for (const auto& [duration, length] : durations) {
+            const std::vector<Sound> sounds = played(symbol, C5, duration);
+            const std::string where = SymNames::nameForSymId(symbol).ascii() + (" for " + std::to_string(length));
+            ASSERT_FALSE(sounds.empty()) << where;
+            EXPECT_EQ(sounds.front().start, 0) << where;
+            for (size_t i = 0; i < sounds.size(); ++i) {
+                const int next = i + 1 < sounds.size() ? sounds[i + 1].start : length;
+                EXPECT_GT(sounds[i].length, 10) << where;
+                EXPECT_LE(sounds[i].end(), next + 1) << where;
+                EXPECT_GE(sounds[i].end(), next - length / 10 - 2) << where;
+                if (i > 0) {
+                    EXPECT_NE(sounds[i].pitch, sounds[i - 1].pitch) << where;
+                }
+            }
+            if (length >= 250) {
+                EXPECT_GT(sounds.size(), 1u) << where;
+            }
+        }
+    }
 }
 
 TEST_F(Engraving_HiddenLayersTests, randomMarkings)
