@@ -52,6 +52,8 @@ struct RenderingContext {
     const muse::mpe::ArticulationsProfilePtr profile;
     const PlaybackContextPtr playbackCtx;
 
+    std::vector<const Note*>* renderedNotes = nullptr; // when set, gets the note of each event
+
     bool isValid() const
     {
         return score
@@ -75,7 +77,7 @@ inline RenderingContext buildRenderingCtx(const Chord* chord, const int tickPosi
 
     auto chordTnD = timestampAndDurationFromStartAndDurationTicks(score, chordPosTick, chordDurationTicks, tickPositionOffset);
 
-    BeatsPerSecond bps = score->tempomap()->multipliedTempo(chordPosTick);
+    BeatsPerSecond bps = playedTempo(score, chordPosTick, chordPosTickWithOffset);
     TimeSigFrac timeSignatureFraction = score->sigmap()->timesig(chordPosTick).timesig();
 
     RenderingContext ctx{ chordTnD.timestamp,
@@ -108,6 +110,7 @@ struct NominalNoteCtx {
 
     RenderingContext chordCtx;
     muse::mpe::ArticulationMap articulations;
+    const Note* note = nullptr;
 
     explicit NominalNoteCtx(const Note* note, const RenderingContext& ctx)
         : voiceIdx(note->voice()),
@@ -121,13 +124,18 @@ struct NominalNoteCtx {
                                   note->playingOctave(),
                                   note->playingTuning())),
         chordCtx(ctx),
-        articulations(ctx.commonArticulations)
+        articulations(ctx.commonArticulations),
+        note(note)
     {
     }
 };
 
 inline muse::mpe::NoteEvent buildNoteEvent(const NominalNoteCtx& ctx, const muse::mpe::PitchCurve& pitchCurve = {})
 {
+    if (ctx.chordCtx.renderedNotes) {
+        ctx.chordCtx.renderedNotes->push_back(ctx.note);
+    }
+
     return muse::mpe::NoteEvent(ctx.timestamp,
                                 ctx.duration,
                                 static_cast<muse::mpe::voice_layer_idx_t>(ctx.voiceIdx),

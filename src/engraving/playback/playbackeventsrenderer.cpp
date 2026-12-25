@@ -274,7 +274,7 @@ void PlaybackEventsRenderer::renderCountIn(const Score* score, const int startTi
 
     int measureStartTick = measure->tick().ticks();
     TimeSigFrac timeSignatureFraction = score->sigmap()->timesig(measureStartTick).nominal();
-    BeatsPerSecond bps = score->tempomap()->multipliedTempo(measureStartTick);
+    BeatsPerSecond bps = playedTempo(score, measureStartTick, score->repeatList().tick2utick(startTick));
     int ticksPerMeasure = timeSignatureFraction.ticksPerMeasure();
 
     int step = timeSignatureFraction.isBeatedCompound(bps.val)
@@ -329,8 +329,18 @@ void PlaybackEventsRenderer::renderNoteEvents(const Chord* chord, const int tick
 
     ChordArticulationsParser::buildChordArticulationMap(chord, ctx, ctx.commonArticulations);
 
+    Performance* performance = activePerformance(chord->score());
+    std::vector<const Note*> notes;
+    if (performance) {
+        ctx.renderedNotes = &notes;
+    }
+
     PlaybackEventList newEvents;
     ChordArticulationsRenderer::render(chord, ArticulationType::Last, ctx, newEvents);
+
+    if (performance) {
+        performance->perform(chord, ctx.nominalPositionStartTick + tickPositionOffset, notes, newEvents);
+    }
 
     if (!newEvents.empty()) {
         PlaybackEventList& list = result[ctx.nominalTimestamp];

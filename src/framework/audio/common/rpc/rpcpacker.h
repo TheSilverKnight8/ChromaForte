@@ -471,12 +471,12 @@ inline void unpack_custom(muse::msgpack::UnPacker& p, muse::mpe::ArticulationApp
 
 inline void pack_custom(muse::msgpack::Packer& p, const muse::mpe::ExpressionContext& value)
 {
-    p.process(value.articulations, value.nominalDynamicLevel, value.expressionCurve, value.velocityOverride);
+    p.process(value.articulations, value.nominalDynamicLevel, value.expressionCurve, value.velocityOverride, value.velocityChange);
 }
 
 inline void unpack_custom(muse::msgpack::UnPacker& p, muse::mpe::ExpressionContext& value)
 {
-    p.process(value.articulations, value.nominalDynamicLevel, value.expressionCurve, value.velocityOverride);
+    p.process(value.articulations, value.nominalDynamicLevel, value.expressionCurve, value.velocityOverride, value.velocityChange);
 }
 
 inline void pack_custom(muse::msgpack::Packer& p, const muse::mpe::NoteEvent& value)

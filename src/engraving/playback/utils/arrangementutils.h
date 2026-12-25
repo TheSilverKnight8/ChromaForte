@@ -30,6 +30,8 @@
 
 #include "../../types/constants.h"
 
+#include "../../performance/performance.h"
+
 namespace mu::engraving {
 inline muse::mpe::timestamp_t timestampFromTicks(const Score* score, const int tick)
 {
@@ -49,7 +51,7 @@ inline int timestampToTick(const Score* score, const muse::mpe::timestamp_t time
 // one that carries it (i.e. the last segment in the repeat).
 //
 // Non-section-break pauses (caesuras, Fermata, etc.) are returned unconditionally.
-inline muse::mpe::duration_t pauseUs(const Score* score, const int tick, const int noteStartTick,
+inline muse::mpe::duration_t writtenPauseUs(const Score* score, const int tick, const int noteStartTick,
                                      const int tickPositionOffset)
 {
     double secs = score->tempomap()->pauseSecs(tick);
@@ -81,6 +83,19 @@ inline muse::mpe::duration_t pauseUs(const Score* score, const int tick, const i
     }
 
     return 0;
+}
+
+//! In a performance the pause gets longer and shorter with the tempo
+inline muse::mpe::duration_t pauseUs(const Score* score, const int tick, const int noteStartTick,
+                                     const int tickPositionOffset)
+{
+    const muse::mpe::duration_t pause = writtenPauseUs(score, tick, noteStartTick, tickPositionOffset);
+    if (pause == 0 || !activePerformance(score)) {
+        return pause;
+    }
+    const RepeatList& repeats = score->repeatList();
+    const double end = repeats.writtenTime(tick + tickPositionOffset);
+    return (repeats.timeline().toPerformed(end) - repeats.timeline().toPerformed(end - pause / 1000000.0)) * 1000000;
 }
 
 inline muse::mpe::duration_t durationFromStartAndEndTick(const Score* score, const int startTick, const int endTick,

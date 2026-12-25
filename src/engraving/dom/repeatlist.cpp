@@ -28,11 +28,14 @@
 
 #include "jump.h"
 #include "layoutbreak.h"
+#include "masterscore.h"
 #include "marker.h"
 #include "measure.h"
 #include "score.h"
 #include "tempo.h"
 #include "volta.h"
+
+#include "../performance/performance.h"
 
 #include "log.h"
 
@@ -230,6 +233,7 @@ void RepeatList::update(bool expand, bool updateTies)
 
 void RepeatList::updateTempo()
 {
+    m_timeline.reset();
     const TempoMap* tl = m_score->tempomap();
     if (tl->empty()) {
         return;
@@ -315,6 +319,22 @@ int RepeatList::tick2utick(int tick) const
 
 double RepeatList::utick2utime(int tick) const
 {
+    const double time = writtenTime(tick);
+    return activePerformance(m_score) ? timeline().toPerformed(time) : time;
+}
+
+const PerformanceTimeline& RepeatList::timeline() const
+{
+    const Performance* performance = m_score->masterScore()->performance();
+    if (!m_timeline || m_timelineRevision != performance->revision()) {
+        m_timeline = std::make_unique<PerformanceTimeline>(*this, performance->tempo());
+        m_timelineRevision = performance->revision();
+    }
+    return *m_timeline;
+}
+
+double RepeatList::writtenTime(int tick) const
+{
     size_t n = size();
     unsigned ii = (m_idx1 < n) && (tick >= at(m_idx1)->utick) ? m_idx1 : 0;
     for (unsigned i = ii; i < n; ++i) {
@@ -333,6 +353,9 @@ double RepeatList::utick2utime(int tick) const
 
 int RepeatList::utime2utick(double secs) const
 {
+    if (activePerformance(m_score)) {
+        secs = timeline().toWritten(secs);
+    }
     size_t repeatSegmentsCount = size();
     unsigned ii = (m_idx2 < repeatSegmentsCount) && (secs >= at(m_idx2)->utime) ? m_idx2 : 0;
     for (unsigned i = ii; i < repeatSegmentsCount; ++i) {

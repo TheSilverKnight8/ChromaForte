@@ -169,6 +169,7 @@ private:
     bool m_expandRepeats = true;
     bool m_playChordSymbols = true;
     bool m_useScoreDynamicsForOffstreamPlayback = true;
+    bool m_wasPerforming = false;
     bool m_metronomeEnabled = true;
 
     PlaybackEventsRenderer m_renderer;

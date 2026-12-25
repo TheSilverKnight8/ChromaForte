@@ -23,6 +23,7 @@
 #ifndef MU_ENGRAVING_REPEATLIST_H
 #define MU_ENGRAVING_REPEATLIST_H
 
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -30,6 +31,7 @@
 #include "types/string.h"
 
 namespace mu::engraving {
+class PerformanceTimeline;
 class Score;
 class Measure;
 class Volta;
@@ -99,6 +101,8 @@ public:
     int tick2utick(int tick) const;
     int utime2utick(double secs) const;
     double utick2utime(int) const;
+    double writtenTime(int utick) const; // without the performance
+    const PerformanceTimeline& timeline() const;
     void updateTempo();
     int ticks() const;
 
@@ -121,6 +125,8 @@ private:
 
     bool m_expanded = false;
     bool m_scoreChanged = true;
+    mutable std::unique_ptr<PerformanceTimeline> m_timeline;
+    mutable int m_timelineRevision = 0;
 
     std::set<std::pair<Jump const* const, int> > m_jumpsTaken;     // take the jumps only once, so track them during unwind
     std::vector<RepeatListElementList> m_rlElements;               // all elements of the score that influence the RepeatList

@@ -29,6 +29,7 @@
 #include "dom/audio.h"
 
 #include "engraving/automation/iautomation.h"
+#include "engraving/performance/performance.h"
 
 #include "rwregister.h"
 #include "inoutdata.h"
@@ -165,6 +166,13 @@ bool MscSaver::writeMscz(MasterScore* score, MscWriter& mscWriter, bool createTh
     {
         if (score->automation()) {
             mscWriter.writeAutomationJsonFile(score->automation()->toJson());
+        }
+    }
+
+    // Write performance
+    {
+        if (!score->performance()->isEmpty()) {
+            mscWriter.writePerformanceJsonFile(score->performance()->toJson());
         }
     }
 

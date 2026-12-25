@@ -208,6 +208,11 @@ void MscWriter::writeAutomationJsonFile(const muse::ByteArray& data)
     addFileData(u"automation.json", data);
 }
 
+void MscWriter::writePerformanceJsonFile(const muse::ByteArray& data)
+{
+    addFileData(u"performance.json", data);
+}
+
 void MscWriter::writeMeta()
 {
     if (m_meta.isWritten) {

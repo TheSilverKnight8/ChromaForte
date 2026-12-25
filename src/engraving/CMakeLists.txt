@@ -308,6 +308,10 @@ target_sources(engraving PRIVATE
     automation/internal/automationcontroller.cpp
     automation/internal/automationcontroller.h
 
+    performance/editperformance.h
+    performance/performance.cpp
+    performance/performance.h
+
     ${RENDERING_SCORE_SRC}
     ${RENDERING_SINGLE_SRC}
     ${RENDERING_EDITMODE_SRC}

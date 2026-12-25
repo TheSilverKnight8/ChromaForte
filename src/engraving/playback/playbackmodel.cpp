@@ -44,6 +44,7 @@
 #include "utils/arrangementutils.h"
 #include "utils/pitchutils.h"
 #include "editing/undo.h"
+#include "performance/performance.h"
 
 #include "defer.h"
 #include "log.h"
@@ -95,11 +96,23 @@ void PlaybackModel::load(Score* score)
         clearExpiredContexts(trackRange.trackFrom, trackRange.trackTo);
         clearExpiredEvents(tickRange.tickFrom, tickRange.tickTo, trackRange.trackFrom, trackRange.trackTo, &trackChanges);
 
+        if (Performance* performance = activePerformance(m_score)) {
+            performance->clearPerformedNotes(); // everything is played again, see hasToReloadScore()
+        }
+
         const InstrumentTrackIdSet oldTracks = existingTrackIdSet();
         update(tickRange.tickFrom, tickRange.tickTo, trackRange.trackFrom, trackRange.trackTo, &trackChanges);
 
         notifyAboutChanges(oldTracks, trackChanges);
     });
+
+    m_score->masterScore()->performance()->changed().onNotify(this, [this]() {
+        const bool isPerforming = activePerformance(m_score) != nullptr;
+        if (isPerforming || m_wasPerforming) {
+            m_wasPerforming = isPerforming;
+            reload();
+        }
+    }, Asyncable::Mode::SetReplace);
 
     update(0, m_score->lastMeasure()->endTick().ticks(), 0, m_score->ntracks());
 
@@ -136,6 +149,10 @@ void PlaybackModel::reload()
 
     for (auto& pair : m_playbackDataMap) {
         pair.second.originEvents.clear();
+    }
+
+    if (Performance* performance = activePerformance(m_score)) {
+        performance->clearPerformedNotes();
     }
 
     update(tickFrom, tickTo, trackFrom, trackTo);
@@ -888,6 +905,10 @@ bool PlaybackModel::hasToReloadTracks(const ScoreChanges& changes) const
 
 bool PlaybackModel::hasToReloadScore(const ScoreChanges& changes) const
 {
+    if (activePerformance(m_score)) {
+        return true;
+    }
+
     static const std::unordered_set<ElementType> REQUIRED_TYPES {
         ElementType::SCORE,
         ElementType::GRADUAL_TEMPO_CHANGE,

@@ -36,6 +36,7 @@
 #include "../dom/imageStore.h"
 
 #include "engraving/automation/iautomation.h"
+#include "engraving/performance/performance.h"
 
 #include "compat/compatutils.h"
 #include "compat/readstyle.h"
@@ -228,6 +229,9 @@ Ret MscLoader::loadMscz(MasterScore* masterScore, const MscReader& mscReader, rw
             masterScore->automation()->read(ba);
         }
     }
+
+    // Read performance
+    masterScore->performance()->read(mscReader.readPerformanceJsonFile());
 
     return ret;
 }
