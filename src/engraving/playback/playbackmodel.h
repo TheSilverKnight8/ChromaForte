@@ -125,6 +125,7 @@ private:
 
     void applySostenutoPedals(const track_idx_t trackFrom, const track_idx_t trackTo);
     bool isNearSostenutoPedal(const ScoreChanges& changes) const;
+    bool isNearAccent(const ScoreChanges& changes) const;
 
     void reloadMetronomeEvents();
 

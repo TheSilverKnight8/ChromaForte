@@ -24,8 +24,10 @@
 
 #include <limits>
 
+#include "dom/dynamic.h"
 #include "dom/fret.h"
 #include "dom/harmony.h"
+#include "dom/hiddenlayers.h"
 #include "dom/instrument.h"
 #include "dom/masterscore.h"
 #include "dom/measure.h"
@@ -38,6 +40,7 @@
 #include "dom/tie.h"
 #include "dom/tremolotwochord.h"
 
+#include "utils/expressionutils.h"
 #include "utils/arrangementutils.h"
 #include "utils/pitchutils.h"
 #include "editing/undo.h"
@@ -701,6 +704,25 @@ bool PlaybackModel::isNearSostenutoPedal(const ScoreChanges& changes) const
 
 //! The sostenuto pedal holds the notes that are down when it is pressed, and no others. The held notes simply get longer:
 //! this way it works with every synthesizer. A key that was held and is struck again also sounds until the pedal goes up.
+bool PlaybackModel::isNearAccent(const ScoreChanges& changes) const
+{
+    if (!hiddenlayers::enabled() || !changes.isValidBoundary()) {
+        return false;
+    }
+    // It ends where the next note starts, and a hairpin can go on from the level after it
+    for (const Measure* m = m_score->tick2measure(Fraction::fromTicks(changes.tickFrom)); m && m->tick().ticks() <= changes.tickTo;
+         m = m->nextMeasure()) {
+        for (const Segment* s = m->first(); s; s = s->next()) {
+            for (const EngravingItem* item : s->annotations()) {
+                if (item->isDynamic() && isSingleNoteDynamicType(toDynamic(item)->dynamicType())) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 void PlaybackModel::applySostenutoPedals(const track_idx_t trackFrom, const track_idx_t trackTo)
 {
     for (const auto& pair : m_score->spannerMap().map()) {
@@ -826,6 +848,8 @@ bool PlaybackModel::hasToReloadTracks(const ScoreChanges& changes) const
         ElementType::BREATH,
         ElementType::PEDAL,
         ElementType::PEDAL_SEGMENT,
+        ElementType::SLUR, // also when only its end moves: the notes it no longer covers change too
+        ElementType::SLUR_SEGMENT,
     };
 
     for (const ElementType type : changes.changedTypes) {
@@ -834,7 +858,7 @@ bool PlaybackModel::hasToReloadTracks(const ScoreChanges& changes) const
         }
     }
 
-    if (isNearSostenutoPedal(changes)) {
+    if (isNearSostenutoPedal(changes) || isNearAccent(changes)) {
         return true;
     }
 
@@ -1214,6 +1238,18 @@ PlaybackModel::TickBoundaries PlaybackModel::tickBoundaries(const ScoreChanges& 
             applyTieTickBoundaries(toTie(item), result);
         }
 
+        // An arpeggio strikes tied notes again, also in the other chords that start here, on both staves
+        const Segment* segment = hiddenlayers::enabled() && item->part()
+                                 ? m_score->tick2segment(item->tick(), true, SegmentType::ChordRest) : nullptr;
+        for (track_idx_t track = item->part() ? item->part()->startTrack() : 0; segment && track < item->part()->endTrack(); ++track) {
+            const ChordRest* cr = segment->cr(track);
+            if (cr && cr->isChord()) {
+                for (const Note* note : toChord(cr)->notes()) {
+                    applyTiedNotesTickBoundaries(note, result);
+                }
+            }
+        }
+
         const EngravingItem* parent = item->parentItem();
         if (!parent) {
             continue;
@@ -1233,6 +1269,17 @@ PlaybackModel::TickBoundaries PlaybackModel::tickBoundaries(const ScoreChanges& 
             }
         } else if (parent->isNote()) {
             applyTiedNotesTickBoundaries(toNote(parent), result);
+        }
+    }
+
+    // A change can start in the middle of a segment, when what it started at is gone. That segment is rendered again as
+    // a whole, so its events have to be removed as a whole.
+    if (const Measure* measure = m_score->tick2measure(Fraction::fromTicks(result.tickFrom))) {
+        const int tickFrom = result.tickFrom;
+        for (const Segment* s = measure->first(); s && s->tick().ticks() < tickFrom; s = s->next()) {
+            if ((s->isChordRestType() || s->isTimeTickType()) && (s->tick() + s->ticks()).ticks() > tickFrom) {
+                result.tickFrom = std::min(result.tickFrom, s->tick().ticks());
+            }
         }
     }
 

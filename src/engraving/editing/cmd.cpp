@@ -424,6 +424,9 @@ void Score::updateRestsInChangedMeasures()
             }
         }
     }
+    const Measure* first = tick2measure(startTick);
+    const Measure* last = tick2measure(endTick);
+    hiddenlayers::updateSlurs(this, first ? first->tick() : startTick, last ? last->endTick() : endTick);
 }
 
 void Score::endCmd(bool rollback, bool layoutAllParts)
@@ -600,7 +603,7 @@ void Score::cmdAddSpanner(Spanner* spanner, const PointF& pos, bool systemStaves
     }
 
     // all spanners live in voice 0 (except slurs/ties)
-    track_idx_t track = staffIdx == muse::nidx ? muse::nidx : staffIdx * VOICES;
+    track_idx_t track = staffIdx == muse::nidx ? muse::nidx : hiddenlayers::trackForLine(spanner, segment, staffIdx);
 
     spanner->setTrack(track);
     spanner->setTrack2(track);
@@ -627,7 +630,7 @@ void Score::cmdAddSpanner(Spanner* spanner, const PointF& pos, bool systemStaves
 
 void Score::cmdAddSpanner(Spanner* spanner, staff_idx_t staffIdx, Segment* startSegment, Segment* endSegment, bool ctrlModifier)
 {
-    track_idx_t track = staffIdx * VOICES;
+    track_idx_t track = hiddenlayers::trackForLine(spanner, startSegment, staffIdx);
     spanner->setTrack(track);
     spanner->setTrack2(track);
     for (auto ss : spanner->spannerSegments()) {
@@ -1421,7 +1424,7 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
             bool tupletEnd = true;
             Tuplet* t = cr->tuplet();
             while (t) {
-                if (cr->tuplet() == tuplet) {
+                if (t == tuplet) {
                     tupletEnd = false;
                     break;
                 }
@@ -1446,8 +1449,8 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
             // Current location points to the start of a (nested)tuplet.
             // We have to remove the complete tuplet.
 
-            // get top level tuplet
-            while (ltuplet->tuplet()) {
+            // get top level tuplet, or the one directly in the tuplet we are in
+            while (ltuplet->tuplet() && ltuplet->tuplet() != tuplet) {
                 ltuplet = ltuplet->tuplet();
             }
 
@@ -1461,7 +1464,6 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
             // now delete the full tuplet
             td = ltuplet->ticks();
             cmdDeleteTuplet(ltuplet, false);
-            tuplet = 0;
         } else {
             if (seg != firstSegment || !keepChord) {
                 undoRemoveElement(cr);
@@ -1495,7 +1497,7 @@ Fraction Score::makeGap(Segment* segment, track_idx_t track, const Fraction& _sd
             for (TDuration d : dList) {
                 if (ltuplet) {
                     // take care not to recreate tuplet we just deleted
-                    Rest* r = setRest(tick, track, d.fraction(), false, 0, false);
+                    Rest* r = setRest(tick, track, d.fraction(), false, tuplet, false);
                     tick += r->actualTicks();
                 } else {
                     tick += addClone(cr, tick, d)->actualTicks();
@@ -1719,10 +1721,9 @@ std::vector<Fraction> Score::splitGapToMeasureBoundaries(ChordRest* cr, Fraction
     if (tuplet) {
         Fraction rest = tuplet->elementsDuration();
         for (DurationElement* de : tuplet->elements()) {
-            if (de == cr) {
-                break;
+            if (de->tick() < cr->tick()) { // the elements are not always in order
+                rest -= de->ticks();
             }
-            rest -= de->ticks();
         }
         if (rest < gap) {
             LOGD("does not fit in tuplet");

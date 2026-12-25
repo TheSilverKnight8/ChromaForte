@@ -3015,7 +3015,8 @@ void NotationInteraction::doAddSlur(EngravingItem* firstItem, EngravingItem* sec
             partialSlur->undoSetOutgoing(true);
             firstChordRest = toChordRest(cr);
             const Measure* endMeas = otherElement->findMeasure();
-            ChordRest* endCr = endMeas->lastChordRest(otherElement->track());
+            ChordRest* endCr = hiddenlayers::enabled() ? hiddenlayers::outerChordRest(endMeas, cr, true)
+                               : endMeas->lastChordRest(otherElement->track());
             secondChordRest = endCr;
         } else {
             partialSlur->undoSetIncoming(true);
@@ -3026,7 +3027,8 @@ void NotationInteraction::doAddSlur(EngravingItem* firstItem, EngravingItem* sec
                     startMeas = startMeas->nextMeasure();
                 }
             }
-            ChordRest* startCr = startMeas->firstChordRest(otherElement->track());
+            ChordRest* startCr = hiddenlayers::enabled() ? hiddenlayers::outerChordRest(startMeas, cr, false)
+                                 : startMeas->firstChordRest(otherElement->track());
             firstChordRest = startCr;
         }
         slurTemplate = partialSlur;

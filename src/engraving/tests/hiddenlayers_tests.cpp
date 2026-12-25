@@ -56,6 +56,7 @@
 #include "engraving/dom/trill.h"
 #include "engraving/dom/utils.h"
 #include "engraving/editing/undo.h"
+#include "engraving/compat/midi/compatmidirender.h"
 #include "engraving/playback/playbackcontext.h"
 #include "engraving/playback/playbackmodel.h"
 
@@ -89,6 +90,10 @@ struct Sound {
     bool operator==(const Sound& s) const
     {
         return std::tie(start, pitch, length, level, loudest) == std::tie(s.start, s.pitch, s.length, s.level, s.loudest);
+    }
+    friend void PrintTo(const Sound& s, std::ostream* out)
+    {
+        *out << "{" << s.pitch << " at " << s.start << " for " << s.length << ", level " << s.level << "/" << s.loudest << "}";
     }
 };
 }
@@ -285,6 +290,7 @@ public:
     {
         Dynamic* dynamic = Factory::createDynamic(score->dummy()->segment());
         dynamic->setDynamicType(type);
+        dynamic->setXmlText(Dynamic::dynamicText(type));
         return toDynamic(drop(dynamic, note));
     }
 
@@ -309,6 +315,73 @@ public:
         return line;
     }
 
+    //! Without the notes that only go on from one before them
+    size_t struckNotes() const
+    {
+        size_t count = 0;
+        for (const Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
+            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                if (s->cr(track) && s->cr(track)->isChord()) {
+                    const std::vector<Note*>& all = toChord(s->cr(track))->notes();
+                    count += std::count_if(all.begin(), all.end(), [](const Note* note) { return !note->tieBack(); });
+                }
+            }
+        }
+        return count;
+    }
+
+    static bool isInScore(const Note* note)
+    {
+        const Chord* chord = note->chord();
+        return chord && muse::contains(chord->notes(), const_cast<Note*>(note)) && chord->segment()->element(chord->track()) == chord;
+    }
+
+    //! Every tie joins two notes that both know about it, and the second starts where the first is over
+    void checkTies() const
+    {
+        for (const Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
+            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                if (!s->cr(track) || !s->cr(track)->isChord()) {
+                    continue;
+                }
+                for (const Note* note : toChord(s->cr(track))->notes()) {
+                    const std::string where = noteText(note->tick(), track2staff(track), note->chord()->ticks(), note->pitch());
+                    if (const Tie* tie = note->tieBack()) {
+                        EXPECT_EQ(tie->endNote(), note) << where;
+                        EXPECT_TRUE(tie->startNote() && tie->startNote()->tieFor() == tie && isInScore(tie->startNote())) << where;
+                    }
+                    if (const Tie* tie = note->tieFor()) {
+                        EXPECT_EQ(tie->startNote(), note) << where;
+                        EXPECT_TRUE(tie->endNote() && tie->endNote()->tieBack() == tie && isInScore(tie->endNote())) << where;
+                        if (tie->endNote()) {
+                            EXPECT_EQ(tie->endNote()->tick(), note->chord()->endTick()) << where;
+                            EXPECT_EQ(tie->endNote()->pitch(), note->pitch()) << where;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    //! Every slur starts and ends at a note or rest that is there and is seen
+    void checkSlurs() const
+    {
+        for (const auto& pair : score->spannerMap().map()) {
+            Spanner* slur = pair.second;
+            if (!slur->isSlur()) {
+                continue;
+            }
+            const Segment* first = score->tick2segment(slur->tick(), true, SegmentType::ChordRest);
+            const Segment* last = score->tick2segment(slur->tick2(), true, SegmentType::ChordRest);
+            ASSERT_TRUE(first && last);
+            EXPECT_EQ(slur->startElement(), first->element(slur->track()));
+            EXPECT_EQ(slur->endElement(), last->element(slur->effectiveTrack2()));
+            for (const EngravingItem* e : { slur->startElement(), slur->endElement() }) {
+                EXPECT_TRUE(e && !(e->isRest() && toRest(e)->isGap()));
+            }
+        }
+    }
+
     //! What the piano plays, in order, with the app's own rules for articulations
     std::vector<Sound> play() const
     {
@@ -317,7 +390,9 @@ public:
     }
 
     //! With a model that is loaded already: as the app does while the score is edited
-    std::vector<Sound> play(PlaybackModel& model) const
+    std::vector<Sound> play(PlaybackModel& model) const { return play(model, score); }
+
+    static std::vector<Sound> play(PlaybackModel& model, Score* score)
     {
         if (!model.profilesRepository()) {
             model.profilesRepository.set(std::make_shared<muse::mpe::ArticulationProfilesRepository>(muse::modularity::globalCtx()));
@@ -345,6 +420,29 @@ public:
             return std::tie(a.start, a.pitch) < std::tie(b.start, b.pitch);
         });
         return sounds;
+    }
+
+    //! What sounds in only one of the two, empty when they are the same
+    static std::string difference(const std::vector<Sound>& a, const std::vector<Sound>& b)
+    {
+        std::multiset<std::string> onlyA;
+        for (const Sound& sound : a) {
+            onlyA.insert(::testing::PrintToString(sound));
+        }
+        std::string onlyB;
+        for (const Sound& sound : b) {
+            auto it = onlyA.find(::testing::PrintToString(sound));
+            if (it == onlyA.end()) {
+                onlyB += "\n  + " + ::testing::PrintToString(sound);
+            } else {
+                onlyA.erase(it);
+            }
+        }
+        std::string result;
+        for (const std::string& sound : onlyA) {
+            result += "\n  - " + sound;
+        }
+        return result + onlyB;
     }
 
     //! The first time this pitch sounds, or the first from a time on
@@ -497,12 +595,40 @@ public:
     }
 
     //! Saves, opens and compares. Set CHROMAFORTE_TEST_OUTPUT to keep the files.
+    //! The way the app opens a file, see EngravingProject::setupMasterScore
+    static MasterScore* open(const String& path)
+    {
+        MasterScore* opened = ScoreRW::readScore(path, true);
+        if (opened) {
+            hiddenlayers::prepareAfterReading(opened);
+            opened->setLayoutAll();
+            opened->update();
+        }
+        return opened;
+    }
+
+    std::vector<Fraction> unseenTuplets() const
+    {
+        std::vector<Fraction> result;
+        for (const Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
+            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                const Tuplet* tuplet = s->cr(track) ? s->cr(track)->topTuplet() : nullptr;
+                if (tuplet && std::all_of(tuplet->elements().begin(), tuplet->elements().end(), [](const DurationElement* e) {
+                    return e->isRest() && toRest(e)->isGap();
+                })) {
+                    result.push_back(tuplet->tick());
+                }
+            }
+        }
+        return result;
+    }
+
     void checkSaveAndOpen(const String& name) const
     {
         const char* dir = std::getenv("CHROMAFORTE_TEST_OUTPUT");
         const String path = (dir ? String::fromUtf8(dir) + u"/" : String()) + name + u".mscx";
         ASSERT_TRUE(ScoreRW::saveScore(score, path));
-        MasterScore* opened = ScoreRW::readScore(path, true);
+        MasterScore* opened = open(path);
         ASSERT_TRUE(opened);
         const std::vector<std::string> before = seen(score);
         const std::vector<std::string> after = seen(opened);
@@ -511,6 +637,14 @@ public:
         std::set_difference(before.begin(), before.end(), after.begin(), after.end(), std::back_inserter(lost));
         std::set_difference(after.begin(), after.end(), before.begin(), before.end(), std::back_inserter(added));
         EXPECT_EQ(lost, std::vector<std::string>());
+        // A tuplet without anything in it that is seen is not saved. A rest it kept from showing then shows.
+        const std::vector<Fraction> unseen = unseenTuplets();
+        added.erase(std::remove_if(added.begin(), added.end(), [&unseen](const std::string& text) {
+            const int tick = std::stoi(text);
+            return text.find(" rest") != std::string::npos && std::any_of(unseen.begin(), unseen.end(), [tick](const Fraction& from) {
+                return tick >= from.ticks() && tick < from.ticks() + Constants::DIVISION * 2; // the longest tuplet typed here
+            });
+        }), added.end());
         EXPECT_EQ(added, std::vector<std::string>());
         delete opened;
     }
@@ -1144,7 +1278,7 @@ TEST_F(Engraving_HiddenLayersTests, openingScoresFromMuseScore)
     const std::multiset<std::string> notesBefore = notes();
     ASSERT_GT(shownRests(score->firstMeasure()).size(), 1u);
 
-    hiddenlayers::updateRests(score);
+    hiddenlayers::prepareAfterReading(score);
     score->setLayoutAll();
     score->update();
     EXPECT_EQ(shownRests(score->firstMeasure()), (Spans { { Fraction(1, 4), Fraction(1, 8) } }));
@@ -1214,7 +1348,9 @@ TEST_F(Engraving_HiddenLayersTests, randomEditing)
         }
         ++changes;
         checkRestRule();
-        ASSERT_FALSE(HasFatalFailure()) << "after change " << i;
+        checkSlurs();
+        checkTies();
+        ASSERT_FALSE(HasFailure()) << "after change " << i;
         // No other note is lost or changed
         const std::multiset<std::string> notesAfter = notes();
         if (removing) {
@@ -1279,10 +1415,17 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
             }
             Note* note = all[pick(int(all.size()))];
             const bool inTuplet = note->chord()->tuplet();
-            const size_t before = notesBefore.size();
+            const size_t before = struckNotes();
+            // As in MuseScore: when the length of a tied note changes, what is left of the tied notes after it is struck
+            const Fraction end = note->tick() + length.fraction();
+            size_t untied = 0;
+            for (const Note* n : note->chord()->notes()) {
+                const Note* last = n->tieFor() ? n->lastTiedNote() : nullptr;
+                untied += last && length.fraction() != note->chord()->ticks() && last->tick() >= end;
+            }
             setLength(note, length);
             if (!inTuplet) {
-                ASSERT_GE(notes().size(), before) << "after change " << i;
+                ASSERT_EQ(struckNotes(), before + untied) << "after change " << i;
             }
             break;
         }
@@ -1325,7 +1468,8 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
         }
         }
         checkRestRule();
-        ASSERT_FALSE(HasFatalFailure()) << "after change " << i;
+        checkTies();
+        ASSERT_FALSE(HasFailure()) << "after change " << i;
         const Segment* segment = score->inputState().segment();
         ASSERT_TRUE(segment && score->tick2segment(segment->tick(), false, SegmentType::ChordRest) == segment) << "after change " << i;
     }
@@ -1873,4 +2017,307 @@ TEST_F(Engraving_HiddenLayersTests, everyMarkingChangesThePlayback)
 
     Trill* trill = addLine(Factory::createTrill(score->dummy()), Fraction(0, 1), Fraction(1, 2));
     expectChange(trill, "trill line");
+}
+
+TEST_F(Engraving_HiddenLayersTests, markingsInMidiFiles)
+{
+    click(Fraction(0, 1), C5, DurationType::V_HALF);
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C3, DurationType::V_WHOLE, 1);
+    click(Fraction(1, 1), E4, DurationType::V_WHOLE);
+    Arpeggio* arpeggio = addArpeggio(noteAt(Fraction(0, 1), E4));
+    moveArpeggioEnd(arpeggio, Grip::END, AnchorRebaseDirection::DOWN);
+    Pedal* pedal = Factory::createPedal(score->dummy());
+    pedal->setSostenutoText();
+    addLine(pedal, Fraction(0, 1), Fraction(1, 1), 1);
+    addLine(Factory::createPedal(score->dummy()), Fraction(1, 1), Fraction(2, 1), 1);
+    for (const auto& [type, tick] : { std::make_pair(PlayingTechniqueType::UnaCorda, Fraction(0, 1)),
+                                      std::make_pair(PlayingTechniqueType::TreCorde, Fraction(1, 1)) }) {
+        PlayTechAnnotation* text = Factory::createPlayTechAnnotation(score->dummy()->segment(), type, TextStyleType::STAFF);
+        text->setXmlText(u"text");
+        drop(text, noteAt(tick, E4));
+    }
+
+    EventsHolder events;
+    CompatMidiRendererInternal::Context context;
+    CompatMidiRender::renderScore(score, events, context, true);
+    std::map<int, int> starts;
+    std::map<int, std::vector<int> > controllers; // on, off, on, off, ...
+    for (size_t channel = 0; channel < events.size(); ++channel) {
+        for (const auto& [tick, event] : events[channel]) {
+            if (event.type() == ME_NOTEON && event.velo() > 0) {
+                starts.emplace(event.pitch(), tick);
+            } else if (event.type() == ME_CONTROLLER) {
+                controllers[event.controller()].push_back(event.value());
+            }
+        }
+    }
+    EXPECT_LT(starts.at(C3), starts.at(E4));
+    EXPECT_LT(starts.at(E4), starts.at(C5));
+    EXPECT_LT(starts.at(C5), 480);
+    EXPECT_EQ(controllers[CTRL_SOSTENUTO], std::vector<int>({ 127, 0 }));
+    EXPECT_EQ(controllers[CTRL_SUSTAIN], std::vector<int>({ 127, 0 }));
+    EXPECT_EQ(controllers[CTRL_SOFT_PEDAL], std::vector<int>({ 127, 0 }));
+}
+
+TEST_F(Engraving_HiddenLayersTests, slurWhoseLastNoteIsDeleted)
+{
+    click(Fraction(0, 1), C5, DurationType::V_WHOLE);
+    for (int i = 0; i < 3; ++i) {
+        click(Fraction(i, 4), E4, DurationType::V_QUARTER);
+    }
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    Slur* slur = score->addSlur(noteAt(Fraction(0, 1), E4)->chord(), noteAt(Fraction(1, 2), E4)->chord(), nullptr);
+    score->endCmd();
+    checkSlurs();
+
+    // The long note still sounds, so nothing is left at that place: the slur ends at the note before it
+    remove(noteAt(Fraction(1, 2), E4));
+    checkSlurs();
+    EXPECT_EQ(slur->endElement(), noteAt(Fraction(1, 4), E4)->chord());
+    checkSaveAndOpen(u"28-shorter-slur");
+    remove(noteAt(Fraction(1, 4), E4));
+    EXPECT_TRUE(score->spannerMap().map().empty()); // it has only its first note left
+
+    score->undoRedo(true, nullptr);
+    score->undoRedo(true, nullptr);
+    ASSERT_EQ(score->spannerMap().map().size(), 1u);
+    EXPECT_EQ(slur->endElement(), noteAt(Fraction(1, 2), E4)->chord());
+    checkSlurs();
+}
+
+TEST_F(Engraving_HiddenLayersTests, linesOnBothStavesPlay)
+{
+    for (int i = 0; i < 4; ++i) {
+        click(Fraction(i, 4), E4, DurationType::V_QUARTER);
+        click(Fraction(i, 4), C3, DurationType::V_QUARTER, 1);
+    }
+    const std::vector<Sound> plain = play();
+    auto addSlur = [this](int pitch, staff_idx_t staffIdx) {
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        score->addSlur(noteAt(Fraction(0, 1), pitch, staffIdx)->chord(), noteAt(Fraction(3, 4), pitch, staffIdx)->chord(), nullptr);
+        score->endCmd();
+    };
+    addSlur(E4, 0);
+    const std::vector<Sound> one = play();
+    EXPECT_GT(soundOf(one, E4).length, soundOf(plain, E4).length);
+    EXPECT_EQ(soundOf(one, C3), soundOf(plain, C3));
+    addSlur(C3, 1);
+    const std::vector<Sound> both = play();
+    EXPECT_EQ(soundOf(both, E4), soundOf(one, E4));
+    EXPECT_GT(soundOf(both, C3).length, soundOf(plain, C3).length);
+}
+
+TEST_F(Engraving_HiddenLayersTests, trillLineOverAHeldNote)
+{
+    click(Fraction(0, 1), E4, DurationType::V_WHOLE);
+    click(Fraction(0, 1), C5, DurationType::V_HALF);
+    click(Fraction(1, 2), C5, DurationType::V_HALF);
+    const std::vector<Sound> plain = play();
+    Trill* trill = Factory::createTrill(score->dummy());
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->cmdAddSpanner(trill, 0, score->tick2segment(Fraction(0, 1), true, SegmentType::ChordRest),
+                         score->tick2segment(Fraction(1, 1), true, SegmentType::ChordRest));
+    score->endCmd();
+    EXPECT_EQ(trill->startElement(), noteAt(Fraction(0, 1), C5)->chord());
+    const std::vector<Sound> trilled = play();
+    EXPECT_GT(trilled.size(), plain.size() + 4);
+    EXPECT_EQ(soundOf(trilled, E4), soundOf(plain, E4)); // the held note is not trilled
+    EXPECT_LT(soundOf(trilled, C5).length, 300);
+}
+
+TEST_F(Engraving_HiddenLayersTests, longerNoteThatIsTied)
+{
+    // Three quarters from the last beat on: over the barline
+    click(Fraction(0, 1), C5, dotted(DurationType::V_HALF));
+    click(Fraction(3, 4), E4, dotted(DurationType::V_HALF));
+    Note* first = noteAt(Fraction(3, 4), E4);
+    ASSERT_TRUE(first && first->tieFor());
+    ASSERT_EQ(notes().size(), 3u);
+    setLength(first, DurationType::V_WHOLE);
+    // Still one sound: the rest of the note is replaced, not kept as a next note
+    EXPECT_EQ(notes(), (std::multiset<std::string> { noteText(Fraction(0, 1), 0, Fraction(3, 4), C5),
+                                                     noteText(Fraction(3, 4), 0, Fraction(1, 4), E4),
+                                                     noteText(Fraction(1, 1), 0, Fraction(3, 4), E4) }));
+    EXPECT_EQ(struckNotes(), 2u);
+    checkTies();
+    EXPECT_NEAR(soundOf(play(), E4).length, 2000, 110);
+    checkSaveAndOpen(u"29-longer-tied-note");
+}
+
+TEST_F(Engraving_HiddenLayersTests, randomMarkings)
+{
+    std::mt19937 random(static_cast<unsigned int>(GTEST_FLAG_GET(random_seed)) + 2);
+    auto pick = [&random](int count) { return int(random() % count); };
+    const std::vector<TDuration> lengths {
+        DurationType::V_WHOLE, DurationType::V_HALF, DurationType::V_QUARTER, DurationType::V_QUARTER, DurationType::V_EIGHTH
+    };
+    const std::vector<DynamicType> dynamics { DynamicType::PP, DynamicType::P, DynamicType::F, DynamicType::FZ, DynamicType::SFZ,
+                                              DynamicType::FP };
+    const std::vector<SymId> symbols { SymId::articAccentAbove, SymId::articStaccatoAbove, SymId::articTenutoAbove };
+    const std::vector<SymId> ornaments { SymId::ornamentTrill, SymId::ornamentTurn, SymId::ornamentMordent };
+    const std::vector<int> pitches { E4, F4, G4, 69, C5 };
+    PlaybackModel live(muse::modularity::globalCtx());
+    const std::vector<Sound> silence = play(live);
+
+    auto allNotes = [this]() {
+        std::vector<Note*> all;
+        for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
+            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                if (s->cr(track) && s->cr(track)->isChord()) {
+                    const std::vector<Note*>& chordNotes = toChord(s->cr(track))->notes();
+                    all.insert(all.end(), chordNotes.begin(), chordNotes.end());
+                }
+            }
+        }
+        return all;
+    };
+    auto allMarkings = [this]() {
+        std::vector<EngravingItem*> all;
+        for (const auto& pair : score->spannerMap().map()) {
+            all.push_back(pair.second);
+        }
+        for (Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
+            all.insert(all.end(), s->annotations().begin(), s->annotations().end());
+            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                if (s->cr(track) && s->cr(track)->isChord()) {
+                    const Chord* chord = toChord(s->cr(track));
+                    all.insert(all.end(), chord->articulations().begin(), chord->articulations().end());
+                    if (chord->arpeggio()) {
+                        all.push_back(chord->arpeggio());
+                    }
+                }
+            }
+        }
+        return all;
+    };
+
+    auto hasThere = [](const Note* note, ElementType type) {
+        const std::vector<EngravingItem*>& there = note->chord()->segment()->annotations();
+        return std::any_of(there.begin(), there.end(), [type](const EngravingItem* e) { return e->type() == type; });
+    };
+
+    auto hasLine = [this](ElementType type, staff_idx_t staffIdx, const Fraction& from, const Fraction& to) {
+        for (const auto& pair : score->spannerMap().map()) {
+            const Spanner* line = pair.second;
+            if (line->type() == type && line->staffIdx() == staffIdx && line->tick2() >= from && line->tick() <= to) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (int i = 0; i < 150; ++i) {
+        std::vector<Note*> all = allNotes();
+        const staff_idx_t staffIdx = pick(2);
+        Note* note = all.empty() ? nullptr : all[pick(int(all.size()))];
+        const int what = note ? pick(14) : 0;
+        switch (what) {
+        default:
+            click(Fraction(pick(8), 4), pitches[pick(int(pitches.size()))] - (staffIdx ? 12 : 0), lengths[pick(int(lengths.size()))], staffIdx);
+            break;
+        case 5:
+            setLength(note, lengths[pick(int(lengths.size()))]);
+            break;
+        case 6:
+            remove(note);
+            break;
+        case 7: {
+            // No contradictions: which of two dynamics in one place counts is not defined
+            if (hasThere(note, ElementType::DYNAMIC)) {
+                break;
+            }
+            Dynamic* dynamic = addDynamic(dynamics[pick(int(dynamics.size()))], note);
+            if (pick(2)) {
+                score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+                dynamic->undoChangeProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
+                score->endCmd();
+            }
+            break;
+        }
+        case 8: {
+            Articulation* a = pick(2) ? Factory::createArticulation(score->dummy()->chord())
+                              : Factory::createOrnament(score->dummy()->chord());
+            a->setSymId(a->isOrnament() ? ornaments[pick(3)] : symbols[pick(3)]);
+            drop(a, note);
+            break;
+        }
+        case 9: {
+            Arpeggio* arpeggio = addArpeggio(note, ArpeggioType(pick(3)));
+            if (arpeggio && pick(2)) {
+                moveArpeggioEnd(arpeggio, Grip::END, pick(3) ? AnchorRebaseDirection::DOWN : AnchorRebaseDirection::UP);
+            }
+            break;
+        }
+        case 10: {
+            const Fraction from(pick(4), 4);
+            Pedal* pedal = Factory::createPedal(score->dummy());
+            if (pick(2)) {
+                pedal->setSostenutoText();
+            }
+            // The app only starts lines where something starts
+            const Segment* segment = score->tick2leftSegment(from, false, SegmentType::ChordRest);
+            const Fraction to = segment->tick() + Fraction(1 + pick(4), 4);
+            if (hasLine(ElementType::PEDAL, staffIdx, segment->tick(), to)) {
+                delete pedal;
+                break;
+            }
+            addLine(pedal, segment->tick(), to, staffIdx);
+            break;
+        }
+        case 11: {
+            if (hasThere(note, ElementType::PLAYTECH_ANNOTATION)) {
+                break;
+            }
+            const PlayingTechniqueType type = pick(2) ? PlayingTechniqueType::UnaCorda : PlayingTechniqueType::TreCorde;
+            PlayTechAnnotation* text = Factory::createPlayTechAnnotation(score->dummy()->segment(), type, TextStyleType::STAFF);
+            text->setXmlText(u"text");
+            drop(text, note);
+            break;
+        }
+        case 12:
+            score->select(note);
+            score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+            if (pick(2)) {
+                if (!hasLine(ElementType::SLUR, note->staffIdx(), note->tick(), Fraction(2, 1))) {
+                    score->addSlur(note->chord(), nullptr, nullptr);
+                }
+            } else if (!hasLine(ElementType::HAIRPIN, note->staffIdx(), note->tick(), Fraction(2, 1))) {
+                score->addHairpins(pick(2) ? HairpinType::CRESC_HAIRPIN : HairpinType::DIM_HAIRPIN);
+            }
+            score->endCmd();
+            break;
+        case 13: {
+            const std::vector<EngravingItem*> markings = allMarkings();
+            if (!markings.empty()) {
+                remove(markings[pick(int(markings.size()))]);
+            }
+            break;
+        }
+        }
+        checkRestRule();
+        checkSlurs();
+        checkTies();
+        ASSERT_FALSE(HasFailure()) << "after change " << i << " of kind " << what;
+        ASSERT_EQ(difference(play(live), play()), "") << "after change " << i << " of kind " << what;
+    }
+    checkSaveAndOpen(u"26-random-markings");
+    ScoreRW::saveScore(score, u"27-random-markings.mscx");
+    MasterScore* opened = open(u"27-random-markings.mscx");
+    ASSERT_TRUE(opened);
+    PlaybackModel model(muse::modularity::globalCtx());
+    const std::vector<Sound> full = play();
+    const std::vector<Sound> reopened = play(model, opened);
+    EXPECT_EQ(difference(reopened, full), "");
+    delete opened;
+
+    while (score->undoStack()->canUndo()) {
+        score->undoRedo(true, nullptr);
+    }
+    EXPECT_EQ(difference(play(live), silence), "");
+    while (score->undoStack()->canRedo()) {
+        score->undoRedo(false, nullptr);
+    }
+    EXPECT_EQ(difference(play(), full), "");
+    EXPECT_EQ(difference(play(live), full), "");
 }

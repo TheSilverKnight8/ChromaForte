@@ -24,6 +24,7 @@
 
 #include "dom/dynamic.h"
 #include "dom/hairpin.h"
+#include "dom/hiddenlayers.h"
 #include "dom/measure.h"
 #include "dom/part.h"
 #include "dom/playtechannotation.h"
@@ -419,9 +420,9 @@ void PlaybackContext::updateDynamicMap(const Dynamic* dynamic, const Segment* se
         }
         applyDynamic(dynamic, dynamicLevelFromSingleNoteType(type), segmentPositionTick);
 
-        if (segment->next()) {
+        if (const Segment* nextSegment = hiddenlayers::nextStart(segment)) {
             int tickPositionOffset = segmentPositionTick - segment->tick().ticks();
-            int nextSegmentPositionTick = segment->next()->tick().ticks() + tickPositionOffset;
+            int nextSegmentPositionTick = nextSegment->tick().ticks() + tickPositionOffset;
             for (const auto& [staffIdx, level] : prevDynamicLevels) {
                 applyDynamic(dynamic, level, nextSegmentPositionTick, staffIdx);
             }

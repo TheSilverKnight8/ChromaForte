@@ -154,7 +154,7 @@ bool SlurSegment::edit(EditData& ed)
         if (extendToBarLine) {
             const Measure* measure = e->measure();
             if (start) {
-                cr = measure->firstChordRest(e->track());
+                cr = hiddenlayers::outerChordRest(measure, e, false);
                 if (!cr->hasPrecedingJumpItem()) {
                     return false;
                 }
@@ -182,7 +182,7 @@ bool SlurSegment::edit(EditData& ed)
             if (start && e->hasPrecedingJumpItem()) {
                 sl->undoSetIncoming(false);
             } else if (!start) {
-                cr = measure->lastChordRest(e->track());
+                cr = hiddenlayers::outerChordRest(measure, e, true);
                 if (!cr->hasFollowingJumpItem()) {
                     return false;
                 }

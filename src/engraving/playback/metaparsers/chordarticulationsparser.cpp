@@ -126,6 +126,10 @@ void ChordArticulationsParser::parseSpanners(const Chord* chord, const Rendering
             continue;
         }
 
+        if (spanner->isTrill() && !hiddenlayers::isTrilled(spanner, chord)) {
+            continue;
+        }
+
         RenderingContext spannerContext = ctx;
         spannerContext.nominalTimestamp = timestampFromTicks(ctx.score, interval.start + ctx.positionTickOffset);
         spannerContext.nominalPositionStartTick = interval.start;
