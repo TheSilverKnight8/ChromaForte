@@ -203,7 +203,7 @@ The random typing test found these with hidden layers on.
 
 | Item | Choice |
 | --- | --- |
-| A new dynamic or hairpin | Belongs to the staff it is put on, and changes every note there whatever its layer. "Both staves" in Properties applies it to both. |
+| A new dynamic or hairpin | Belongs to the staff it is put on, and changes every note there whatever its layer. "Both staves" in Properties applies it to both, and the reset arrow there goes back to "This staff". |
 | MuseScore's Ctrl key when adding a dynamic | It meant "this voice only", so it now does nothing special. |
 | Dynamics in files from MuseScore | They keep what they were set to, also "this voice only". |
 | A hairpin for both staves | Each staff starts from its own level. In MuseScore the second staff jumps to the level of the first. |
@@ -258,6 +258,6 @@ The random marking test found these with hidden layers on. It adds, moves and de
 ## Known limits
 
 - An empty tuplet that is typed under a sounding note, and left empty, is not saved.
-- Four marks are silent, as in standard MuseScore: the articulations "stress" and "unstress", and the ornaments "slide" and "precomposed mordent with upper prefix". Only the first two are in the default palettes. What they should sound like is a question for Caleb.
+- Four marks are silent, as in standard MuseScore: the articulations "stress" and "unstress", and the ornaments "slide" and "mordent with upper prefix". Only the first two are in the default palettes. What they should sound like is a question for Caleb.
 - Making a note longer inside a tuplet still overwrites the notes after it in that tuplet, as in MuseScore.
 - The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.
