@@ -9,6 +9,6 @@ The default piano of Chromaforte.
 ## Changes for Chromaforte
 
 - The recordings were converted from 24 to 16 bits. All 641 are there, with all 16 levels of loudness.
-- `Salamander Grand.sfz` is derived from the `Salamander Grand Piano V3.sfz` of the SFZ version. It has only the tuning as recorded, fixed values instead of MIDI controllers, a wider range for bends, and another overall loudness. The files in `Data` are unchanged.
+- `Salamander Grand.sfz` is derived from the `Salamander Grand Piano V3.sfz` of the SFZ version. It has only the tuning as recorded, fixed values instead of MIDI controllers, and a wider range for bends. The files in `Data` are unchanged.
 
 Neither Alexander Holm nor kinwie has anything to do with Chromaforte.

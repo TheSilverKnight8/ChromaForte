@@ -1,6 +1,7 @@
 # sfizz 1.2.3 (https://github.com/sfztools/sfizz, commit 4e70dc0bef53b41f2853ed46e26f5911114c92d0, BSD 2-Clause)
 #
-# Only the player itself and the parts of its libraries that it uses. The sources are unchanged.
+# Only the player itself and the parts of its libraries that it uses. The sources are unchanged,
+# except for waitForBackgroundLoading() in FilePool.cpp.
 
 set(SFIZZ_DIR ${CMAKE_CURRENT_LIST_DIR}/sfizz-1.2.3)
 

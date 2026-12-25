@@ -571,6 +571,15 @@ void sfz::FilePool::waitForBackgroundLoading() noexcept
 {
     std::lock_guard<std::mutex> guard { loadingJobsMutex };
 
+    // Changed for Chromaforte, as in newer versions of sfizz: also wait for files that dispatchingJob() has not taken
+    // from the queue yet. Otherwise a fast offline render could go past their preloaded part, and the notes stopped there.
+    QueuedFileData queuedData;
+    while (filesToLoad->try_pop(queuedData)) {
+        if (!queuedData.id.expired())
+            loadingJobs.push_back(
+                threadPool->enqueue([this](const QueuedFileData& data) { loadingJob(data); }, std::move(queuedData)));
+    }
+
     for (auto& job : loadingJobs)
         job.wait();
 
