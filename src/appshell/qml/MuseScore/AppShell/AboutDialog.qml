@@ -33,7 +33,7 @@ StyledDialogView {
 
     title: qsTrc("appshell/about", "About Chromaforte")
 
-    contentHeight: 460
+    contentHeight: 540
     contentWidth: 480
 
     AboutModel {
@@ -129,6 +129,17 @@ StyledDialogView {
                 text: qsTrc("appshell/about", "Copyright © 1999-2026 MuseScore Limited and others.\nPublished under the <a href=\"%1\">GNU General Public License version 3</a>.")
                       .arg("https://www.gnu.org/licenses/gpl-3.0.html")
                       .replace("\n", "<br>")
+
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
+            }
+
+            StyledTextLabel {
+                Layout.fillWidth: true
+                //: %1 and %2 will be links
+                text: qsTrc("appshell/about", "Piano: Salamander Grand Piano V3 by Alexander Holm, SFZ version by kinwie (%1), converted to 16 bits. License: %2.")
+                      .arg("<a href=\"https://github.com/sfzinstruments/SalamanderGrandPiano\">sfzinstruments</a>")
+                      .arg("<a href=\"https://creativecommons.org/licenses/by/3.0/\">CC BY 3.0</a>")
 
                 wrapMode: Text.WordWrap
                 maximumLineCount: 3

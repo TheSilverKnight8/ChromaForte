@@ -1,0 +1,49 @@
+// Salamander Grand for Chromaforte
+//
+// Recordings of a Yamaha C5 by Alexander Holm, licensed under CC BY 3.0
+// (https://creativecommons.org/licenses/by/3.0/).
+//
+// This file is derived from "Salamander Grand Piano V3.sfz" by kinwie at
+// https://github.com/sfzinstruments/SalamanderGrandPiano, also CC BY 3.0. The files in Data are kinwie's, unchanged.
+//
+// What is different here:
+// - only the tuning as recorded, so there is no key switch
+// - the MIDI controllers for volume, pan, noises, release and dynamic range have become fixed values (kinwie's defaults)
+// - bends reach two octaves, as in MuseScore's other sounds
+// - the whole piano is as loud as MuseScore's basic piano
+// - the recordings have 16 bits instead of 24
+
+#define $EXT flac
+#define $OFFSET 98
+
+<control>
+default_path=Samples/
+
+//======================== The strings
+<global>
+amp_veltrack=73
+ampeg_release=1
+bend_up=2400
+bend_down=-2400
+note_polyphony=1
+off_time=0.5
+
+<master>
+#include "Data/tune_nat.txt"
+#include "Data/notes.txt"
+
+//======================== When a key goes up: the other strings that ring along, and the mechanism
+<global>
+trigger=release
+note_polyphony=1
+off_time=0.5
+
+<master>
+#include "Data/str_res.txt"
+
+<master>
+#include "Data/hammer.txt"
+
+//======================== The sustain pedal itself
+<global>
+#include "Data/pedal.txt"

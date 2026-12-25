@@ -27,10 +27,39 @@
 
 #include "audio/common/rpc/rpcpacker.h"
 
+#include <sfzcontents.h>
+
 using namespace muse;
 using namespace muse::audio;
 using namespace muse::audio::rpc;
 using namespace muse::audio::synth;
+
+//! An .sfz file together with the files it needs
+static io::paths_t sfzFiles(const io::path_t& path, const SfzContents& contents)
+{
+    io::paths_t result { path };
+    result.insert(result.end(), contents.includedFiles.cbegin(), contents.includedFiles.cend());
+    result.insert(result.end(), contents.samples.cbegin(), contents.samples.cend());
+    return result;
+}
+
+//! The innermost folder that has all of them, with a slash at the end
+static std::string commonFolder(const io::paths_t& files)
+{
+    std::string result = files.front().toStdString();
+
+    for (const io::path_t& file : files) {
+        const std::string path = file.toStdString();
+        size_t length = 0;
+        while (length < result.size() && length < path.size() && result[length] == path[length]) {
+            ++length;
+        }
+
+        result.resize(length);
+    }
+
+    return result.substr(0, result.find_last_of('/') + 1);
+}
 
 GeneralSoundFontController::GeneralSoundFontController(const muse::modularity::ContextPtr& iocCtx)
     : muse::Contextable(iocCtx)
@@ -51,8 +80,27 @@ void GeneralSoundFontController::addSoundFont(const SoundFontUri& uri)
     io::path_t path = uri.toLocalFile();
     std::string title = muse::qtrc("audio", "Do you want to add SoundFont %1?")
                         .arg(io::filename(path).toQString()).toStdString();
+    std::string body;
 
-    interactive()->question(title, "", {
+    if (isSfz(path)) {
+        const SfzContents contents = readSfzContents(path.toStdString());
+        const size_t missingCount = contents.missingSamples.size();
+
+        if (contents.regionCount == 0 || (missingCount > 0 && contents.samples.empty())) {
+            interactive()->error(muse::qtrc("audio", "%1 cannot be added").arg(io::filename(path).toQString()).toStdString(),
+                                 contents.regionCount == 0
+                                 ? muse::trc("audio", "There are no sounds in this file.")
+                                 : muse::trc("audio", "Its recordings were not found. They are separate files, usually in a folder next to it."));
+            return;
+        }
+
+        if (missingCount > 0) {
+            body = muse::qtrc("audio", "%1 of its %2 recordings were not found, so some notes may be silent.")
+                   .arg(missingCount).arg(missingCount + contents.samples.size()).toStdString();
+        }
+    }
+
+    interactive()->question(title, body, {
         IInteractive::Button::No,
         IInteractive::Button::Yes
     })
@@ -108,7 +156,7 @@ void GeneralSoundFontController::addSoundFont(const SoundFontUri& uri)
 
 Ret GeneralSoundFontController::doAddSoundFont(const io::path_t& src, const io::path_t& dst)
 {
-    Ret ret = fileSystem()->copy(src, dst, true /* replace */);
+    Ret ret = isSfz(src) ? copySfz(src, dst) : fileSystem()->copy(src, dst, true /* replace */);
 
     if (ret) {
         synth::SoundFontUri uri = synth::SoundFontUri::fromLocalFile(dst);
@@ -118,6 +166,38 @@ Ret GeneralSoundFontController::doAddSoundFont(const io::path_t& src, const io::
     return ret;
 }
 
+Ret GeneralSoundFontController::copySfz(const io::path_t& src, const io::path_t& dst)
+{
+    const io::path_t srcPath = fileSystem()->absoluteFilePath(src);
+    const io::paths_t files = sfzFiles(srcPath, readSfzContents(srcPath.toStdString()));
+    const std::string srcFolder = commonFolder(files);
+
+    // The files keep their places relative to each other
+    const std::string sfzPlace = srcPath.toStdString().substr(srcFolder.size());
+    const std::string dstFolder = dst.toStdString().substr(0, dst.size() - sfzPlace.size());
+
+    if (srcFolder == dstFolder) {
+        return make_ok(); // it is there already
+    }
+
+    for (const io::path_t& file : files) {
+        const io::path_t dstFile = dstFolder + file.toStdString().substr(srcFolder.size());
+
+        Ret ret = fileSystem()->makePath(io::dirpath(dstFile));
+        if (ret) {
+            ret = fileSystem()->copy(file, dstFile, true /* replace */);
+        }
+
+        if (!ret) {
+            interactive()->error(muse::qtrc("audio", "%1 could not be copied").arg(io::filename(file).toQString()).toStdString(),
+                                 ret.toString());
+            return ret;
+        }
+    }
+
+    return make_ok();
+}
+
 RetVal<io::path_t> GeneralSoundFontController::resolveInstallationPath(const io::path_t& path) const
 {
     io::paths_t dirs = configuration()->userSoundFontDirectories();
@@ -125,6 +205,13 @@ RetVal<io::path_t> GeneralSoundFontController::resolveInstallationPath(const io:
     for (const io::path_t& dir : dirs) {
         if (fileSystem()->isWritable(dir)) {
             io::path_t newPath = dir + "/" + io::filename(path);
+
+            if (isSfz(path)) { // it gets a folder of its own
+                const io::path_t srcPath = fileSystem()->absoluteFilePath(path);
+                const std::string srcFolder = commonFolder(sfzFiles(srcPath, readSfzContents(srcPath.toStdString())));
+                newPath = dir + "/" + io::completeBasename(path) + "/" + srcPath.toStdString().substr(srcFolder.size());
+            }
+
             return RetVal<io::path_t>::make_ok(newPath);
         }
     }
@@ -136,7 +223,7 @@ void GeneralSoundFontController::doLoadSoundFonts()
 {
     TRACEFUNC;
 
-    static const std::vector<std::string> filters = { "*.sf2",  "*.sf3" };
+    static const std::vector<std::string> filters = { "*.sf2",  "*.sf3", "*.sfz" };
     io::paths_t dirs = configuration()->soundFontDirectories();
 
     std::vector<io::path_t> paths;
@@ -149,6 +236,21 @@ void GeneralSoundFontController::doLoadSoundFonts()
 
         paths.insert(paths.end(), soundFonts.val.begin(), soundFonts.val.end());
     }
+
+    // Many .sfz pianos are split into several files that include each other. Only the outermost ones are pianos.
+    std::map<io::path_t, std::string> sfzPaths;
+    std::set<std::string> included;
+    for (const io::path_t& path : paths) {
+        if (isSfz(path)) {
+            SfzContents contents = readSfzContents(path.toStdString());
+            sfzPaths.emplace(path, contents.path);
+            included.merge(contents.includedFiles);
+        }
+    }
+
+    muse::remove_if(paths, [&](const io::path_t& path) {
+        return isSfz(path) && muse::contains(included, sfzPaths.at(path));
+    });
 
     loadSoundFonts(paths);
 }

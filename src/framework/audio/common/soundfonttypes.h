@@ -38,7 +38,13 @@ using SoundFontPath = io::path_t;
 inline bool isSoundFont(const io::path_t& filePath)
 {
     std::string ext = io::suffix(filePath);
-    return ext == "sf2" || ext == "sf3";
+    return ext == "sf2" || ext == "sf3" || ext == "sfz";
+}
+
+//! An .sfz file is a text that lists the recordings, which are separate files. It has one sound and no presets.
+inline bool isSfz(const io::path_t& filePath)
+{
+    return io::suffix(filePath) == "sfz";
 }
 
 struct SoundFontPreset

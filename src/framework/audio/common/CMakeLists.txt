@@ -25,6 +25,7 @@ target_include_directories(muse_audio_common PRIVATE ..)
 target_sources(muse_audio_common PRIVATE
     audiotypes.h
     soundfonttypes.h
+    defaultpiano.h
     audioerrors.h
     audioutils.h
     audiosanitizer.cpp

@@ -23,8 +23,11 @@
 #include "fluidresolver.h"
 
 #include "audio/common/audiosanitizer.h"
+#include "audio/common/defaultpiano.h"
 
 #include "audio/engine/internal/codecs/vorbisdecoder.h"
+
+#include "../sfizz/sfizzsynth.h"
 
 #include "log.h"
 
@@ -61,6 +64,11 @@ ISynthesizerPtr FluidResolver::resolveSynth(const TrackId /*trackId*/, const Aud
     if (search == m_resourcesCache.end()) {
         LOGE() << "Not found: " << params.resourceMeta.id;
         return nullptr;
+    }
+
+    if (isSfz(search->second.path)) {
+        SfizzSynthPtr sfizzSynth = std::make_shared<SfizzSynth>(params, iocContext());
+        return sfizzSynth->init(spec, search->second.path) ? sfizzSynth : nullptr;
     }
 
     FluidSynthPtr synth = std::make_shared<FluidSynth>(params, iocContext());
@@ -112,15 +120,7 @@ void FluidResolver::refresh()
         {
             AudioResourceId id = soundFont.name;
 
-            AudioResourceMeta chooseAutomaticMeta;
-            chooseAutomaticMeta.id = id;
-            chooseAutomaticMeta.type = AudioResourceType::FluidSoundfont;
-            chooseAutomaticMeta.vendor = FLUID_VENDOR_NAME;
-            chooseAutomaticMeta.attributes = {
-                { PLAYBACK_SETUP_DATA_ATTRIBUTE, muse::mpe::GENERIC_SETUP_DATA_STRING },
-                { SOUNDFONT_NAME_ATTRIBUTE, String::fromStdString(soundFont.name) }
-            };
-            chooseAutomaticMeta.hasNativeEditorSupport = false;
+            AudioResourceMeta chooseAutomaticMeta = makeSoundFontResourceMeta(soundFont.name);
 
             m_resourcesCache.emplace(id, SoundFontResource { soundFont.path, std::nullopt, std::move(chooseAutomaticMeta) });
         }

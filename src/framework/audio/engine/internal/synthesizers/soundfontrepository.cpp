@@ -24,6 +24,7 @@
 #include "audio/common/audiosanitizer.h"
 
 #include "fluidsynth/fluidsoundfontparser.h"
+#include "sfizz/sfzparser.h"
 
 #ifdef Q_OS_WASM
 #include "../../platform/web/networksfloader.h"
@@ -128,7 +129,7 @@ void SoundFontRepository::doAddSoundFont(const SoundFontUri& uri, const SoundFon
     }
 
     auto parseAndAdd = [this, onFinished](const SoundFontUri& uri, const SoundFontPath& path) {
-        RetVal<SoundFontMeta> meta = FluidSoundFontParser::parseSoundFont(path);
+        RetVal<SoundFontMeta> meta = isSfz(path) ? SfzParser::parseSfz(path) : FluidSoundFontParser::parseSoundFont(path);
 
         if (meta.ret) {
             m_soundFonts.insert_or_assign(uri, std::move(meta.val));

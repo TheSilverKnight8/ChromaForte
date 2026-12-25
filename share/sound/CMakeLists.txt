@@ -43,5 +43,7 @@ if (MUE_INSTALL_SOUNDFONT)
           )
     endif ()
 
+    add_subdirectory(salamander)
+
 endif (MUE_INSTALL_SOUNDFONT)
 

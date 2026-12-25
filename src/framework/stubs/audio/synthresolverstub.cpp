@@ -38,7 +38,7 @@ ISynthesizerPtr SynthResolverStub::resolveSynth(const TrackId, const AudioInputP
     return std::make_shared<SynthesizerStub>(params);
 }
 
-ISynthesizerPtr SynthResolverStub::resolveDefaultSynth(const TrackId) const
+ISynthesizerPtr SynthResolverStub::resolveDefaultSynth(const TrackId, const mpe::PlaybackSetupData&) const
 {
     return std::make_shared<SynthesizerStub>(m_defaultInputParams);
 }

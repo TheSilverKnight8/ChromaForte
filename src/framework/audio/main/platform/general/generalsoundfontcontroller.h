@@ -50,6 +50,7 @@ public:
 private:
 
     Ret doAddSoundFont(const io::path_t& src, const io::path_t& dst);
+    Ret copySfz(const io::path_t& src, const io::path_t& dst);
 
     RetVal<io::path_t> resolveInstallationPath(const io::path_t& path) const;
 

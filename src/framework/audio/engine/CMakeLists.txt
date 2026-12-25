@@ -141,6 +141,10 @@ else()
         internal/synthesizers/fluidsynth/fluidresolver.h
         internal/synthesizers/fluidsynth/fluidsoundfontparser.h
         internal/synthesizers/fluidsynth/fluidsoundfontparser.cpp
+        internal/synthesizers/sfizz/sfizzsynth.cpp
+        internal/synthesizers/sfizz/sfizzsynth.h
+        internal/synthesizers/sfizz/sfzparser.cpp
+        internal/synthesizers/sfizz/sfzparser.h
 
         # codecs
         internal/codecs/vorbisdecoder.cpp
@@ -175,6 +179,9 @@ else()
 
     add_subdirectory(../thirdparty/fluidsynth fluidsynth)
     target_link_libraries(muse_audio_engine PRIVATE fluidsynth)
+
+    add_subdirectory(../thirdparty/sfizz sfizz)
+    target_link_libraries(muse_audio_engine PRIVATE sfizz)
 endif() # End of real engine
 
 if (MUSE_MODULE_AUDIO_EXPORT)

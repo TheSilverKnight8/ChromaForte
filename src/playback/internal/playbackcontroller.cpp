@@ -1124,8 +1124,11 @@ void PlaybackController::doAddTrack(const InstrumentTrackId& instrumentTrackId, 
 
     bool isMetronome = notationPlayback()->metronomeTrackId() == instrumentTrackId;
 
+    // The score had MuseScore's basic sound, see ProjectAudioSettings::read
+    const bool hadBasicSound = !originMeta.isValid() && muse::contains(audioSettings()->allTrackInputParams(), instrumentTrackId);
+
     if (!inParams.isValid()) {
-        if (isMetronome) {
+        if (isMetronome || hadBasicSound) {
             const SoundProfile& profile = profilesRepo()->profile(configuration()->basicSoundProfileName());
             inParams = { profile.findResource(playbackData.setupData), {} };
         } else {
@@ -1157,7 +1160,7 @@ void PlaybackController::doAddTrack(const InstrumentTrackId& instrumentTrackId, 
         m_instrumentTrackIdMap.insert({ instrumentTrackId, trackId });
 
         const bool trackNewlyAdded = projectHadNoAudioSettings || !audioSettings()->trackHasExistingOutputParams(instrumentTrackId);
-        audioSettings()->setTrackInputParams(instrumentTrackId, appliedParams.in, !projectHadNoAudioSettings);
+        audioSettings()->setTrackInputParams(instrumentTrackId, appliedParams.in, !projectHadNoAudioSettings && !hadBasicSound);
         audioSettings()->setTrackOutputParams(instrumentTrackId, appliedParams.out, !projectHadNoAudioSettings);
 
         updateSoloMuteStates();
