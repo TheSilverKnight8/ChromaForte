@@ -24,6 +24,7 @@
 
 #include "dom/chord.h"
 #include "dom/arpeggio.h"
+#include "dom/hiddenlayers.h"
 
 #include "noterenderer.h"
 
@@ -75,6 +76,39 @@ const ArticulationTypeSet& ArpeggioRenderer::supportedTypes()
     return types;
 }
 
+const Arpeggio* ArpeggioRenderer::arpeggioOf(const Chord* chord)
+{
+    if (chord->arpeggio() || !hiddenlayers::enabled() || chord->isGrace()) {
+        return chord->arpeggio();
+    }
+    return chord->spanArpeggio() && chord->spanArpeggio()->isArpeggio() ? chord->spanArpeggio() : nullptr;
+}
+
+//! An arpeggio can go over several chords, also on both staves. Their notes sound one after the other, as one chord.
+static void renderSpanned(const Arpeggio* arpeggio, const Chord* chord, bool isUp, const RenderingContext& ctx,
+                          mpe::PlaybackEventList& result)
+{
+    std::set<int> pitches;
+    Fraction shortest = chord->actualTicks();
+    for (const Chord* c : arpeggio->chords()) {
+        shortest = std::min(shortest, c->actualTicks());
+        for (const Note* note : c->notes()) {
+            pitches.insert(note->pitch());
+        }
+    }
+    const double part = (shortest / chord->actualTicks()).toDouble();
+    const double offsetStep = std::min(ctx.nominalDuration * part / pitches.size(), 60000.0) * arpeggio->Stretch();
+
+    for (const auto& [pitch, note] : arpeggioNotes(chord)) {
+        const int before = std::distance(pitches.begin(), pitches.find(pitch));
+        const timestamp_t offset = offsetStep * (isUp ? before : int(pitches.size()) - 1 - before);
+        RenderingContext noteCtx(ctx);
+        noteCtx.nominalTimestamp += offset;
+        noteCtx.nominalDuration -= offset;
+        NoteRenderer::render(note, noteCtx, result);
+    }
+}
+
 void ArpeggioRenderer::doRender(const EngravingItem* item, const mpe::ArticulationType preferredType,
                                 const RenderingContext& ctx, mpe::PlaybackEventList& result)
 {
@@ -83,8 +117,13 @@ void ArpeggioRenderer::doRender(const EngravingItem* item, const mpe::Articulati
         return;
     }
 
-    const Arpeggio* arpeggio = chord->arpeggio();
+    const Arpeggio* arpeggio = arpeggioOf(chord);
     IF_ASSERT_FAILED(arpeggio) {
+        return;
+    }
+
+    if (hiddenlayers::enabled() && arpeggio->span() > 1) {
+        renderSpanned(arpeggio, chord, isDirectionUp(preferredType), ctx, result);
         return;
     }
 

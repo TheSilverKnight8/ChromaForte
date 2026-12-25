@@ -27,6 +27,7 @@
 #include "../dom/arpeggio.h"
 #include "../dom/chord.h"
 #include "../dom/engravingitem.h"
+#include "../dom/hiddenlayers.h"
 #include "../dom/keysig.h"
 #include "../dom/linkedobjects.h"
 #include "../dom/note.h"
@@ -246,7 +247,14 @@ RemoveElement::RemoveElement(EngravingItem* e)
                 score->doUndoRemoveElement(tremolo);
             }
             // Move arpeggio down to next available note
-            if (chord->arpeggio()) {
+            Arpeggio* arpeggio = chord->arpeggio() ? chord->arpeggio() : chord->spanArpeggio();
+            if (hiddenlayers::enabled()) {
+                if (arpeggio) {
+                    std::vector<Chord*> chords = arpeggio->chords();
+                    muse::remove(chords, chord);
+                    arpeggio->setChords(chords);
+                }
+            } else if (chord->arpeggio()) {
                 chord->arpeggio()->rebaseStartAnchor(AnchorRebaseDirection::DOWN);
             } else {
                 // If this chord is the end of an arpeggio, move the end of the arpeggio upwards to the next available chord

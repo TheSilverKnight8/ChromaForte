@@ -24,6 +24,7 @@
 #include <random>
 #include <set>
 
+#include "engraving/dom/arpeggio.h"
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/breath.h"
@@ -51,6 +52,9 @@
 #include "engraving/dom/utils.h"
 #include "engraving/editing/undo.h"
 #include "engraving/playback/playbackcontext.h"
+#include "engraving/playback/playbackmodel.h"
+
+#include "mpe/internal/articulationprofilesrepository.h"
 
 #include "utils/scorerw.h"
 
@@ -69,6 +73,15 @@ static constexpr int C3 = 48;
 namespace {
 using Spans = std::vector<std::pair<Fraction, Fraction> >;
 
+//! A note as it is played. Times are in milliseconds; a quarter note takes 500 of them.
+struct Sound {
+    int start = 0;
+    int pitch = 0;
+    int length = 0;
+    int level = 0; // as asked by the dynamics
+    int loudest = 0; // with accents and the like
+    int end() const { return start + length; }
+};
 }
 
 //! Everything here enters notes the way a user does: choose a length, click at a place. No test ever picks a voice.
@@ -272,6 +285,67 @@ public:
         score->selection().setRange(score->tick2segment(from, true, SegmentType::ChordRest), score->tick2segment(to, true),
                                     staffStart, staffEnd);
         score->selection().updateSelectedElements();
+    }
+
+    //! What the piano plays, in order, with the app's own rules for articulations
+    std::vector<Sound> play() const
+    {
+        PlaybackModel model(muse::modularity::globalCtx());
+        model.profilesRepository.set(std::make_shared<muse::mpe::ArticulationProfilesRepository>(muse::modularity::globalCtx()));
+        model.load(score);
+        const Part* part = score->parts().front();
+        std::vector<Sound> sounds;
+        for (const auto& [time, events] : model.resolveTrackPlaybackData(part->id(), part->instrumentId()).originEvents) {
+            for (const muse::mpe::PlaybackEvent& event : events) {
+                if (!std::holds_alternative<muse::mpe::NoteEvent>(event)) {
+                    continue;
+                }
+                const muse::mpe::NoteEvent& note = std::get<muse::mpe::NoteEvent>(event);
+                static const int C4_LEVEL = notePitchLevel(Tpc::TPC_C, 4);
+                Sound sound;
+                sound.start = int(note.arrangementCtx().actualTimestamp / 1000);
+                sound.length = int(note.arrangementCtx().actualDuration / 1000);
+                sound.pitch = C4 + (note.pitchCtx().nominalPitchLevel - C4_LEVEL) / muse::mpe::PITCH_LEVEL_STEP;
+                sound.level = note.expressionCtx().nominalDynamicLevel;
+                sound.loudest = note.expressionCtx().expressionCurve.maxAmplitudeLevel();
+                sounds.push_back(sound);
+            }
+        }
+        std::stable_sort(sounds.begin(), sounds.end(), [](const Sound& a, const Sound& b) {
+            return std::tie(a.start, a.pitch) < std::tie(b.start, b.pitch);
+        });
+        return sounds;
+    }
+
+    //! The first time this pitch sounds, or the first from a time on
+    static Sound soundOf(const std::vector<Sound>& sounds, int pitch, int from = 0)
+    {
+        for (const Sound& s : sounds) {
+            if (s.pitch == pitch && s.start >= from) {
+                return s;
+            }
+        }
+        ADD_FAILURE() << "pitch " << pitch << " does not sound";
+        return Sound();
+    }
+
+    Arpeggio* addArpeggio(Note* note, ArpeggioType type = ArpeggioType::NORMAL)
+    {
+        Arpeggio* arpeggio = Factory::createArpeggio(score->dummy()->chord());
+        arpeggio->setArpeggioType(type);
+        drop(arpeggio, note);
+        return note->chord()->arpeggio() ? note->chord()->arpeggio() : note->chord()->spanArpeggio();
+    }
+
+    void moveArpeggioEnd(Arpeggio* arpeggio, Grip grip, AnchorRebaseDirection direction)
+    {
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        if (grip == Grip::START) {
+            arpeggio->rebaseStartAnchor(direction);
+        } else {
+            arpeggio->rebaseEndAnchor(direction);
+        }
+        score->endCmd();
     }
 
     void tieFrom(Note* note)
@@ -1431,4 +1505,101 @@ TEST_F(Engraving_HiddenLayersTests, everyStaffHasItsOwnDynamics)
     f->undoChangeProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
     EXPECT_EQ(level(0, 0, Fraction(1, 4)), dynamicLevelFromType(Level::f));
     EXPECT_EQ(level(1, 0, Fraction(1, 4)), dynamicLevelFromType(Level::f));
+}
+
+TEST_F(Engraving_HiddenLayersTests, arpeggioOverNotesOfDifferentLengths)
+{
+    click(Fraction(0, 1), C5, DurationType::V_HALF);
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), G4, DurationType::V_WHOLE);
+    click(Fraction(0, 1), C3, DurationType::V_WHOLE, 1);
+    click(Fraction(0, 1), C3 + 7, DurationType::V_HALF, 1);
+
+    auto pitches = [](const Arpeggio* arpeggio) {
+        std::vector<int> result;
+        for (const Chord* c : arpeggio->chords()) {
+            for (const Note* n : c->notes()) {
+                result.push_back(n->pitch());
+            }
+        }
+        return result;
+    };
+    auto starts = [this](const std::vector<int>& order) {
+        const std::vector<Sound> sounds = play();
+        std::vector<int> result;
+        for (int pitch : order) {
+            result.push_back(soundOf(sounds, pitch).start);
+        }
+        return result;
+    };
+
+    // Dropped on one of them, it is for all that start there on the staff
+    Arpeggio* arpeggio = addArpeggio(noteAt(Fraction(0, 1), E4));
+    ASSERT_TRUE(arpeggio);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4 }));
+    EXPECT_EQ(arpeggio->topChord()->upNote()->pitch(), C5);
+    EXPECT_EQ(arpeggio->bottomChord()->downNote()->pitch(), E4);
+    EXPECT_EQ(starts({ C3, C3 + 7, E4, G4, C5 }), std::vector<int>({ 0, 0, 0, 60, 120 }));
+
+    // It covers the notes on the page
+    score->doLayout();
+    const double top = noteAt(Fraction(0, 1), C5)->pagePos().y();
+    const double bottom = noteAt(Fraction(0, 1), E4)->pagePos().y();
+    const muse::RectF box = arpeggio->ldata()->bbox().translated(arpeggio->pagePos());
+    EXPECT_LE(box.top(), top);
+    EXPECT_GE(box.bottom(), bottom);
+    for (int pitch : { C5, G4, E4 }) {
+        EXPECT_LT(box.right(), noteAt(Fraction(0, 1), pitch)->pagePos().x());
+    }
+
+    // The lower handle goes to the other staff, and back
+    moveArpeggioEnd(arpeggio, Grip::END, AnchorRebaseDirection::DOWN);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+    moveArpeggioEnd(arpeggio, Grip::END, AnchorRebaseDirection::UP);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4 }));
+    moveArpeggioEnd(arpeggio, Grip::END, AnchorRebaseDirection::DOWN);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+    moveArpeggioEnd(arpeggio, Grip::END, AnchorRebaseDirection::DOWN);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+    // The five notes roll one after the other over both staves and all end together with what is written
+    EXPECT_EQ(starts({ C3, C3 + 7, E4, G4, C5 }), std::vector<int>({ 0, 60, 120, 180, 240 }));
+    const std::vector<Sound> sounds = play();
+    EXPECT_NEAR(soundOf(sounds, E4).end(), 500, 20);
+    EXPECT_NEAR(soundOf(sounds, C5).end(), 1000, 20);
+    EXPECT_NEAR(soundOf(sounds, G4).end(), 2000, 20);
+    checkSaveAndOpen(u"21-arpeggio");
+
+    // The upper handle
+    moveArpeggioEnd(arpeggio, Grip::START, AnchorRebaseDirection::DOWN);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ G4, E4, C3 + 7, C3 }));
+    EXPECT_EQ(starts({ C3, C3 + 7, E4, G4, C5 }), std::vector<int>({ 0, 60, 120, 180, 0 }));
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+
+    // Without one of its notes, the rest stays together; the same when one gets longer and goes to another layer
+    remove(noteAt(Fraction(0, 1), G4));
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, E4, C3 + 7, C3 }));
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+    click(Fraction(1, 4), F4, DurationType::V_QUARTER);
+    setLength(noteAt(Fraction(0, 1), E4), DurationType::V_HALF);
+    EXPECT_EQ(pitches(arpeggio), std::vector<int>({ C5, G4, E4, C3 + 7, C3 }));
+    checkRestRule();
+    checkSaveAndOpen(u"22-arpeggio");
+
+    // Deleting the arpeggio
+    remove(arpeggio);
+    EXPECT_EQ(starts({ C3, C3 + 7, E4, G4, C5 }), std::vector<int>({ 0, 0, 0, 0, 0 }));
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(starts({ C3, C3 + 7, E4, G4, C5 }), std::vector<int>({ 0, 60, 120, 180, 240 }));
+}
+
+TEST_F(Engraving_HiddenLayersTests, arpeggioDownwards)
+{
+    click(Fraction(0, 1), C5, DurationType::V_HALF);
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    addArpeggio(noteAt(Fraction(0, 1), C5), ArpeggioType::DOWN);
+    const std::vector<Sound> sounds = play();
+    EXPECT_EQ(soundOf(sounds, C5).start, 0);
+    EXPECT_EQ(soundOf(sounds, E4).start, 60);
 }

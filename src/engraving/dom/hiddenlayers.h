@@ -25,6 +25,7 @@
 #include "../types/types.h"
 
 namespace mu::engraving {
+class Arpeggio;
 class Beam;
 class Chord;
 class ChordRest;
@@ -106,6 +107,9 @@ std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& note
 
 //! The first and last chords of a range on this staff, whatever layers they are in: where a slur over the range goes
 std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffIdx);
+
+//! For an arpeggio that is about to be added: it covers all notes that start together on the staff. Undoable.
+void spanWholeStaff(Arpeggio* arpeggio);
 
 //! The second chord for a two-note tremolo, put in the same layer as the first. Undoable. nullptr if there is none.
 Chord* secondChordForTremolo(Chord* first);

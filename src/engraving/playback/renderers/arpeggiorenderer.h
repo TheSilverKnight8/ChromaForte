@@ -25,10 +25,16 @@
 #include "renderbase.h"
 
 namespace mu::engraving {
+class Arpeggio;
+class Chord;
+
 class ArpeggioRenderer : public RenderBase<ArpeggioRenderer>
 {
 public:
     static const muse::mpe::ArticulationTypeSet& supportedTypes();
+
+    //! The arpeggio a chord is played with. With hidden layers this can be one that starts in another chord
+    static const Arpeggio* arpeggioOf(const Chord* chord);
 
     static void doRender(const EngravingItem* item, const muse::mpe::ArticulationType preferredType, const RenderingContext& ctx,
                          muse::mpe::PlaybackEventList& result);

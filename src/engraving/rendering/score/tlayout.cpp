@@ -891,7 +891,7 @@ void TLayout::layoutChordBracket(const ChordBracket* item, Arpeggio::LayoutData*
 
     ldata->setShape(Shape(RectF(0.0, ldata->top, item->hookLength().toMM(spatium), ldata->bottom), item));
 
-    const Note* upnote = item->chord()->upNote();
+    const Note* upnote = item->topChord()->upNote();
     ldata->setPosY(upnote->y() + upnote->ldata()->bbox().top());
 
     Shape chordShape = item->chord()->shape();

@@ -122,7 +122,7 @@ bool ChordArticulationsRenderer::renderChordArticulations(const Chord* chord, co
             return true;
         }
 
-        if (ArpeggioRenderer::isAbleToRender(type) && chord->arpeggio()) {
+        if (ArpeggioRenderer::isAbleToRender(type) && ArpeggioRenderer::arpeggioOf(chord)) {
             ArpeggioRenderer::render(chord, type, ctx, result);
             return true;
         }

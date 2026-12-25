@@ -21,6 +21,7 @@
 
 #include <algorithm>
 
+#include "arpeggio.h"
 #include "beam.h"
 #include "chord.h"
 #include "factory.h"
@@ -599,9 +600,14 @@ static void moveToLayer(Chord* chord, track_idx_t track)
         }
         s = next;
     }
+    Arpeggio* arpeggio = chord->arpeggio() ? chord->arpeggio() : chord->spanArpeggio();
+    const std::vector<Chord*> together = arpeggio ? arpeggio->chords() : std::vector<Chord*>();
     for (EngravingObject* linked : chord->linkList()) {
         Chord* c = toChord(linked);
         c->score()->undo(new ChangeChordLayer(c, staff2track(c->staffIdx(), track2voice(track))));
+    }
+    if (arpeggio) {
+        arpeggio->setChords(together);
     }
 }
 
@@ -713,6 +719,28 @@ std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffI
         }
     }
     return { first, last };
+}
+
+void spanWholeStaff(Arpeggio* arpeggio)
+{
+    Chord* chord = arpeggio->chord();
+    Score* score = chord->score();
+    Chord* first = nullptr;
+    const Chord* last = nullptr;
+    for (track_idx_t track = staff2track(chord->staffIdx()); track < staff2track(chord->staffIdx() + 1); ++track) {
+        EngravingItem* e = chord->segment()->element(track);
+        if (!e || !e->isChord()) {
+            continue;
+        }
+        if (toChord(e)->arpeggio() && arpeggio->isArpeggio()) {
+            score->undoRemoveElement(toChord(e)->arpeggio());
+        }
+        first = first ? first : toChord(e);
+        last = toChord(e);
+    }
+    arpeggio->setTrack(first->track());
+    arpeggio->setParent(first);
+    arpeggio->setSpan(int(last->track() - first->track()) + 1);
 }
 
 Chord* secondChordForTremolo(Chord* first)

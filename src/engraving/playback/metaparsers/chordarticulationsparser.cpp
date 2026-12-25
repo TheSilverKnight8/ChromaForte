@@ -36,6 +36,8 @@
 #include "playback/utils/arrangementutils.h"
 #include "playback/filters/spannerfilter.h"
 
+#include "playback/renderers/arpeggiorenderer.h"
+
 #include "internal/spannersmetaparser.h"
 #include "internal/symbolsmetaparser.h"
 #include "internal/annotationsmetaparser.h"
@@ -173,7 +175,7 @@ void ChordArticulationsParser::parseTremolo(const Chord* chord, const RenderingC
 
 void ChordArticulationsParser::parseArpeggio(const Chord* chord, const RenderingContext& ctx, mpe::ArticulationMap& result)
 {
-    const Arpeggio* arpeggio = chord->arpeggio();
+    const Arpeggio* arpeggio = ArpeggioRenderer::arpeggioOf(chord);
     if (!arpeggio || arpeggio->isChordBracket()) {
         return;
     }

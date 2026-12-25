@@ -660,6 +660,9 @@ void Chord::add(EngravingItem* e)
         break;
     case ElementType::ARPEGGIO:
         m_arpeggio = toArpeggio(e);
+        if (hiddenlayers::enabled()) {
+            m_arpeggio->markChords(true);
+        }
         break;
     case ElementType::CHORD_BRACKET:
         addEl(e);
@@ -764,6 +767,9 @@ void Chord::remove(EngravingItem* e)
     break;
 
     case ElementType::ARPEGGIO:
+        if (hiddenlayers::enabled()) {
+            toArpeggio(e)->markChords(false);
+        }
         if (m_spanArpeggio == m_arpeggio) {
             m_spanArpeggio = nullptr;
         }
@@ -1596,6 +1602,9 @@ EngravingItem* Chord::drop(EditData& data)
         }
         a->setTrack(track());
         a->setParent(this);
+        if (hiddenlayers::appliesTo(score(), staffIdx(), tick()) && !isGrace()) {
+            hiddenlayers::spanWholeStaff(a);
+        }
         score()->undoAddElement(a);
     }
         return e;
