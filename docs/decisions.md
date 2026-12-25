@@ -36,6 +36,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 4: crescendo and diminuendo hairpins | Same as dynamics: one staff by default, with the option to apply them to both. |
 | Stage 4: una corda, tre corde and the sostenuto pedal | Added to the Keyboard palette, and they play back. Una corda is a softer version of the normal sound. |
 | Stage 4 | Approved: "Merge and start Stage 5." |
+| Stage 5: the key and pedal noises recorded with Salamander | They are played. |
+| Stage 5: which of Salamander's two tunings | As recorded. |
+| Stage 5: recording quality in the download | 16-bit, with every recording kept. |
+| Stage 5: scores saved with MuseScore's basic piano sound | They switch to Salamander when they open. The file only changes when it is saved, and the basic sound can still be picked in the Mixer. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
