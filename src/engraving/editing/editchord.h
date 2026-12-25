@@ -80,19 +80,20 @@ public:
     UNDO_CHANGED_OBJECTS({ m_rest })
 };
 
-//! Hidden layers: puts a chord, with everything attached to it, in another layer of its staff
+//! Hidden layers: puts a chord, with everything attached to it, in another layer of its staff, and in a tuplet there
 class ChangeChordLayer : public UndoCommand
 {
     OBJECT_ALLOCATOR(engraving, ChangeChordLayer)
 
     Chord* m_chord = nullptr;
     track_idx_t m_track = muse::nidx;
+    Tuplet* m_tuplet = nullptr;
 
     void flip(EditData*) override;
 
 public:
-    ChangeChordLayer(Chord* chord, track_idx_t track)
-        : m_chord(chord), m_track(track) {}
+    ChangeChordLayer(Chord* chord, track_idx_t track, Tuplet* tuplet = nullptr)
+        : m_chord(chord), m_track(track), m_tuplet(tuplet) {}
 
     UNDO_NAME("ChangeChordLayer")
     UNDO_CHANGED_OBJECTS({ m_chord })

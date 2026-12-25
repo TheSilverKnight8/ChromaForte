@@ -1204,7 +1204,7 @@ void TWrite::writeSpannerEnd(Spanner* s, XmlWriter& xml, WriteContext& ctx, cons
     w.write();
 }
 
-//! Whether nothing of a tuplet is written, because all of it is gaps. Reading it would find an empty tuplet.
+//! Whether nothing of a tuplet is seen, because all of it is gaps. Then its rests are written, so that it is not lost.
 static bool hasOnlyGaps(const Tuplet* tuplet)
 {
     const std::vector<DurationElement*>& elements = tuplet->elements();
@@ -1217,18 +1217,14 @@ void TWrite::writeTupletStart(DurationElement* item, XmlWriter& xml, WriteContex
 {
     if (item->tuplet() && item->tuplet()->elements().front() == item) {
         writeTupletStart(item->tuplet(), xml, ctx);               // recursion
-        if (!hasOnlyGaps(item->tuplet())) {
-            TWrite::write(item->tuplet(), xml, ctx);
-        }
+        TWrite::write(item->tuplet(), xml, ctx);
     }
 }
 
 void TWrite::writeTupletEnd(DurationElement* item, XmlWriter& xml, WriteContext& ctx)
 {
     if (item->tuplet() && item->tuplet()->elements().back() == item) {
-        if (!hasOnlyGaps(item->tuplet())) {
-            xml.tag("endTuplet");
-        }
+        xml.tag("endTuplet");
         writeTupletEnd(item->tuplet(), xml, ctx);               // recursion
     }
 }
@@ -2647,7 +2643,7 @@ void TWrite::write(const RehearsalMark* item, XmlWriter& xml, WriteContext& ctx)
 
 void TWrite::write(const Rest* item, XmlWriter& xml, WriteContext& ctx)
 {
-    if (item->isGap()) {
+    if (item->isGap() && !(item->tuplet() && hasOnlyGaps(item->tuplet()))) {
         return;
     }
     writeChordRestBeam(item, xml, ctx);

@@ -46,6 +46,8 @@ static const std::unordered_map<ArticulationType, QString> ARTICULATION_TYPE_NAM
     { ArticulationType::Marcato, "Marcato" },
     { ArticulationType::Accent, "Accent" },
     { ArticulationType::SoftAccent, "SoftAccent" },
+    { ArticulationType::Stress, "Stress" },
+    { ArticulationType::Unstress, "Unstress" },
     { ArticulationType::LaissezVibrer, "LaissezVibrer" },
     { ArticulationType::Subito, "Subito" },
     { ArticulationType::FadeIn, "FadeIn" },

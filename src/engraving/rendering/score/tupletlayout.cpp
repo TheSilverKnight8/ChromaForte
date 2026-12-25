@@ -22,12 +22,14 @@
 #include "tupletlayout.h"
 
 #include "dom/chordrest.h"
+#include "dom/hiddenlayers.h"
 #include "dom/tuplet.h"
 #include "dom/text.h"
 #include "dom/factory.h"
 #include "dom/stafftype.h"
 #include "dom/chord.h"
 #include "dom/note.h"
+#include "dom/segment.h"
 #include "dom/stem.h"
 #include "dom/system.h"
 #include "dom/measure.h"
@@ -56,9 +58,35 @@ void TupletLayout::layout(Tuplet* item, LayoutContext& ctx)
 
     computeDirection(item);
 
+    // Hidden layers: one number for all tuplets of the same kind on the same side
+    const std::vector<Tuplet*> together = tupletsWithOneNumber(item);
+    const bool isShown = together.front() == item;
+    ldata->setIsSkipDraw(!isShown);
+    if (item->number()) {
+        item->number()->mutldata()->setIsSkipDraw(!isShown);
+    }
+    if (!isShown) {
+        item->setHasBracket(false);
+        item->setPos(0.0, 0.0);
+        item->setbbox(RectF());
+        return;
+    }
+
     const ChordRest* cr1 = nullptr;
     const ChordRest* cr2 = nullptr;
     computeStartEndCR(item, &cr1, &cr2);
+    for (Tuplet* other : together) {
+        // From the first to the last note of all of them
+        const ChordRest* first = nullptr;
+        const ChordRest* last = nullptr;
+        computeStartEndCR(other, &first, &last);
+        if (!cr1->isChord() && first->isChord()) {
+            cr1 = first;
+        }
+        if (last->tick() > cr2->tick() || (last->tick() == cr2->tick() && !cr2->isChord() && last->isChord())) {
+            cr2 = last;
+        }
+    }
 
     bool hasBracket = item->calcHasBracket(cr1, cr2);
     item->setHasBracket(hasBracket);
@@ -210,6 +238,20 @@ void TupletLayout::createNumber(Tuplet* item, LayoutContext& ctx)
     item->number()->mutldata()->setMag(item->isSmall() ? style.styleD(Sid::smallNoteMag) : 1.0);
 }
 
+std::vector<Tuplet*> TupletLayout::tupletsWithOneNumber(Tuplet* item)
+{
+    if (hiddenlayers::enabled() && item->measure()) {
+        // Their sides have to be known first
+        const Segment* segment = item->measure()->findSegment(SegmentType::ChordRest, item->tick());
+        for (track_idx_t track = staff2track(item->staffIdx()); segment && track < staff2track(item->staffIdx() + 1); ++track) {
+            for (Tuplet* t = segment->cr(track) ? segment->cr(track)->tuplet() : nullptr; t; t = t->tuplet()) {
+                computeDirection(t);
+            }
+        }
+    }
+    return hiddenlayers::tupletsWithOneNumber(item);
+}
+
 void TupletLayout::computeDirection(Tuplet* item)
 {
     if (item->direction() != DirectionV::AUTO) {
@@ -227,6 +269,9 @@ void TupletLayout::computeDirection(Tuplet* item)
                 up += c->up() ? 1 : -1;
             }
         }
+    }
+    if (up == 0 && hiddenlayers::enabled()) {
+        up = hiddenlayers::side(item) == hiddenlayers::Side::DOWN ? -1 : 1;
     }
     if (up == 0) {
         // this is a tuplet full of rests, default to up but also take voices into consideration
@@ -775,7 +820,7 @@ void TupletLayout::extendToEndOfDuration(Tuplet* item, const ChordRest* endCR)
         for (track_idx_t track = startTrack; track < endTrack; ++track) {
             if (ChordRest* chordRest = toChordRest(nextSeg->element(track))) {
                 if (Tuplet* nextTuplet = chordRest->tuplet()) {
-                    if (nextTuplet->elements().front() == chordRest && nextTuplet->isUp() == item->isUp()) {
+                    if (nextTuplet->elements().front() == chordRest && nextTuplet->isUp() == item->isUp() && !nextTuplet->ldata()->isSkipDraw()) {
                         double xStartOfNextTuplet = nextTuplet->pagePos().x() + nextTuplet->p1().x();
                         xResult = std::min(xResult, xStartOfNextTuplet - padding);
                     }

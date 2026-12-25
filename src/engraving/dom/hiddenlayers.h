@@ -38,6 +38,7 @@ class Score;
 class Segment;
 class Selection;
 class Spanner;
+class Tuplet;
 
 //! Hidden layers: the user never sees, picks or manages voices (SPEC.md, section 3).
 //!
@@ -68,6 +69,13 @@ bool appliesTo(const Score* score, staff_idx_t staffIdx, const Fraction& tick);
 Side side(const Chord* chord);
 Side side(const Beam* beam);
 
+//! The side for the number of a tuplet when its own notes do not decide it: it may have only rests, or tuplets inside of it
+Side side(const Tuplet* tuplet);
+
+//! Notes of one tuplet that overlap are in tuplets of the same kind in different layers. One number stands for all of
+//! those on the same side. This gives them all: first the one that has the number.
+std::vector<Tuplet*> tupletsWithOneNumber(Tuplet* tuplet);
+
 //! Whether this belongs to the lower of the parts sounding together. Stands in for "is in voice 2 or 4".
 bool isLower(const ChordRest* cr);
 
@@ -92,15 +100,30 @@ Segment* segmentAtOrBefore(const Measure* measure, const Fraction& tick);
 //! The chord of this length that starts here, or nullptr
 Chord* chordOfLength(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks);
 
+//! The chord that a new note of this length joins or replaces. A chord of the same written length, but not when a tuplet
+//! has an empty place for the note here, where the length sounds shorter: so a new tuplet can be filled beside other notes.
+Chord* chordForNewNote(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks);
+
 //! Whether something can start at this time only in a tuplet
 bool isTupletTick(const Measure* measure, const Fraction& tick);
 
 //! The track a new note goes to, or nidx if all layers are taken
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks);
+//! The track a rest goes to that is entered in the middle of a tuplet, or nidx if nothing of a tuplet starts here
+track_idx_t trackForNewTupletRest(const Segment* segment, staff_idx_t staffIdx, const Fraction& ticks);
+//! Before a note is entered in the middle of a tuplet, in a layer without one: adds a tuplet of the same kind there. Undoable.
+void addTupletForNewNote(Score* score, staff_idx_t staffIdx, const Fraction& tick, track_idx_t track);
 
 //! Before a note is made longer: puts it in a layer where nothing is in its way, so that the notes it reaches stay.
 //! False when all layers are taken.
 bool makeRoomToLengthen(Chord* chord, const Fraction& ticks);
+
+//! After a note in a tuplet was made shorter: when there is room for it in another tuplet of the same kind, and its own
+//! has no other notes, it goes there, so that one tuplet is seen and not two. Undoable.
+void joinTuplets(Chord* chord);
+
+//! After a note in a tuplet was deleted: removes the tuplet if it is empty and beside another of the same kind. Undoable.
+void removeSpareTuplet(Tuplet* tuplet);
 
 //! Makes notes last until the next note on the staff. Returns the notes added after a barline or for a part of a chord.
 std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& notes);

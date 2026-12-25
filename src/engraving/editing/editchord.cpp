@@ -311,13 +311,31 @@ void ChangeChordLayer::flip(EditData*)
         }
     }
 
+    Tuplet* oldTuplet = m_chord->tuplet();
+    for (DurationElement* e = m_chord; e->tuplet(); e = e->tuplet()) {
+        e->tuplet()->remove(e);
+        if (!e->tuplet()->elements().empty()) {
+            break;
+        }
+    }
+
     segment->setElement(oldTrack, nullptr);
     m_chord->setTrack(m_track);
     segment->setElement(m_track, m_chord);
+
+    // As for notes that are added: a tuplet that gets its first element goes into the tuplet around it
+    m_chord->setTuplet(m_tuplet);
+    for (DurationElement* e = m_chord; e->tuplet(); e = e->tuplet()) {
+        e->tuplet()->add(e);
+        if (e->tuplet()->elements().size() > 1) {
+            break;
+        }
+    }
     segment->measure()->checkMultiVoices(m_chord->staffIdx());
     m_chord->triggerLayout();
 
     m_track = oldTrack;
+    m_tuplet = oldTuplet;
 }
 
 //---------------------------------------------------------

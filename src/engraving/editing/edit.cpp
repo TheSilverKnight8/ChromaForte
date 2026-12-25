@@ -2901,6 +2901,9 @@ void Score::deleteItem(EngravingItem* el)
                         }
                     }
                 }
+                if (hiddenlayers::appliesTo(this, chord->staffIdx(), segment->tick())) {
+                    hiddenlayers::removeSpareTuplet(rest->tuplet());
+                }
             }
             //select(rest, SelectType::SINGLE, 0);
         } else {
@@ -3101,7 +3104,9 @@ void Score::deleteItem(EngravingItem* el)
     break;
 
     case ElementType::TUPLET:
-        cmdDeleteTuplet(toTuplet(el), true);
+        for (Tuplet* tuplet : hiddenlayers::tupletsWithOneNumber(toTuplet(el))) {
+            cmdDeleteTuplet(tuplet, true);
+        }
         break;
 
     case ElementType::MEASURE: {
@@ -4649,7 +4654,8 @@ void Score::enterRest(const TDuration& d, InputState* externalInputState)
     const bool anyLayer = !externalInputState && is.isValid() && hiddenlayers::appliesTo(this, is.staffIdx(), is.tick());
     if (anyLayer && hiddenlayers::isTupletTick(tick2measure(is.tick()), is.tick())) {
         // In the middle of a tuplet, which can be in another layer: the rest belongs to the tuplet
-        const track_idx_t tupletTrack = hiddenlayers::trackForNewNote(this, is.staffIdx(), is.tick(), d.fraction());
+        const Segment* segment = tick2segment(is.tick(), true, SegmentType::ChordRest);
+        const track_idx_t tupletTrack = hiddenlayers::trackForNewTupletRest(segment, is.staffIdx(), d.fraction());
         if (tupletTrack != muse::nidx) {
             is.setTrack(tupletTrack);
         }

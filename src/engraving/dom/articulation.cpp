@@ -477,6 +477,14 @@ String Articulation::symId2ArticulationName(SymId symId)
     case SymId::articAccentBelow:
         return u"accent";
 
+    case SymId::articStressAbove:
+    case SymId::articStressBelow:
+        return u"stress";
+
+    case SymId::articUnstressAbove:
+    case SymId::articUnstressBelow:
+        return u"unstress";
+
     case SymId::dynamicSforzato:
     case SymId::dynamicSforzando:
         return u"sforzato";

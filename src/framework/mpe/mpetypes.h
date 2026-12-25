@@ -193,6 +193,8 @@ enum class ArticulationType : signed char {
     Marcato,
     Accent,
     SoftAccent,
+    Stress, // Chromaforte
+    Unstress, // Chromaforte
 
     LaissezVibrer,
 

@@ -64,7 +64,8 @@ struct DisclosurePattern {
     DurationBoundaries boundaries;
 
     float subNoteDurationTicks(const double bps) const;
-    DisclosurePattern buildActualPattern(const Note* note, const IntervalsInfo& intervalsInfo, const double bps) const;
+    DisclosurePattern buildActualPattern(const Note* note, const IntervalsInfo& intervalsInfo, const double bps,
+                                         const int durationTicks) const;
 
 private:
     void updatePitchOffsets(const Note* note, const IntervalsInfo& intervalsInfo, std::vector<mpe::pitch_level_t>& pitchOffsets);
@@ -277,7 +278,23 @@ static const std::unordered_map<ArticulationType, DisclosurePattern> DISCLOSURE_
             /*minSupportedNoteDurationTicks*/ { SEMIQUAVER_TICKS, SEMIQUAVER_TICKS, SEMIQUAVER_TICKS }
         }
     },
+    {
+        // Chromaforte: two quick notes on the beat, from a third below
+        ArticulationType::Slide,
+        {
+            /*prefixDurationTicks*/ DEMISEMIQUAVER_TICKS* 2,
+            /*prefixPitchOffsets*/ { -2 * PITCH_LEVEL_STEP, -PITCH_LEVEL_STEP },
+            /*isAlterationsRepeatAllowed*/ false,
+            /*alterationStepPitchOffsets*/ { 0 },
+            /*suffixDurationTicks*/ 0,
+            /*suffixPitchOffsets*/ {},
+            /*minSupportedNoteDurationTicks*/ { DEMISEMIQUAVER_TICKS / 2.f, DEMISEMIQUAVER_TICKS, SEMIQUAVER_TICKS }
+        }
+    },
 };
+
+//! No note of an ornament is made quicker than this to fit in a short note. MuseScore's MIDI files have the same limit.
+static constexpr double MAX_NOTES_PER_SECOND = 64.0;
 
 const ArticulationTypeSet& OrnamentsRenderer::supportedTypes()
 {
@@ -290,7 +307,7 @@ const ArticulationTypeSet& OrnamentsRenderer::supportedTypes()
         ArticulationType::PrallDown, ArticulationType::Turn,
         ArticulationType::InvertedTurn, ArticulationType::Tremblement,
         ArticulationType::PrallMordent, ArticulationType::UpperMordentBaroque,
-        ArticulationType::LowerMordentBaroque
+        ArticulationType::LowerMordentBaroque, ArticulationType::Slide
     };
 
     return types;
@@ -335,7 +352,8 @@ void OrnamentsRenderer::doRender(const EngravingItem* item, const ArticulationTy
         NominalNoteCtx noteCtx(note, ornamentCtx);
         NoteArticulationsParser::buildNoteArticulationMap(note, noteCtx.chordCtx, noteCtx.articulations);
 
-        convert(preferredType, nominalPattern.buildActualPattern(note, intervalsInfo, ornamentCtx.beatsPerSecond.val),
+        convert(preferredType, nominalPattern.buildActualPattern(note, intervalsInfo, ornamentCtx.beatsPerSecond.val,
+                                                                 ornamentCtx.nominalDurationTicks),
                 std::move(noteCtx), result);
     }
 }
@@ -366,7 +384,7 @@ void OrnamentsRenderer::convert(const ArticulationType type, const DisclosurePat
     // convert prefix
     if (!pattern.prefixPitchOffsets.empty()) {
         createEvents(type, noteCtx, 1, pattern.prefixDurationTicks,
-                     noteCtx.chordCtx.nominalDurationTicks, pattern.prefixPitchOffsets, result);
+                     noteCtx.chordCtx.nominalDurationTicks, pattern.prefixPitchOffsets, true, result);
     }
 
     // convert body
@@ -385,7 +403,7 @@ void OrnamentsRenderer::convert(const ArticulationType type, const DisclosurePat
             createEvents(type, noteCtx, alterationsCount,
                          noteCtx.chordCtx.nominalDurationTicks - pattern.prefixDurationTicks - pattern.suffixDurationTicks,
                          noteCtx.chordCtx.nominalDurationTicks,
-                         pattern.alterationStepPitchOffsets, result);
+                         pattern.alterationStepPitchOffsets, false, result);
         }
     }
 
@@ -394,7 +412,7 @@ void OrnamentsRenderer::convert(const ArticulationType type, const DisclosurePat
         createEvents(type, noteCtx, 1,
                      pattern.suffixDurationTicks,
                      noteCtx.chordCtx.nominalDurationTicks,
-                     pattern.suffixPitchOffsets, result);
+                     pattern.suffixPitchOffsets, true, result);
     }
 }
 
@@ -408,7 +426,8 @@ int OrnamentsRenderer::alterationsNumberByTempo(const double beatsPerSeconds, co
 
 void OrnamentsRenderer::createEvents(const ArticulationType type, NominalNoteCtx& noteCtx, const int alterationsCount,
                                      const int availableDurationTicks, const int overallDurationTicks,
-                                     const std::vector<mpe::pitch_level_t>& pitchOffsets, mpe::PlaybackEventList& result)
+                                     const std::vector<mpe::pitch_level_t>& pitchOffsets, const bool holdsEqualNotes,
+                                     mpe::PlaybackEventList& result)
 {
     float availableDurationRatio = availableDurationTicks / static_cast<float>(overallDurationTicks);
 
@@ -418,9 +437,17 @@ void OrnamentsRenderer::createEvents(const ArticulationType type, NominalNoteCtx
     track_idx_t trackIdx = staff2track(noteCtx.staffIdx, noteCtx.voiceIdx);
 
     for (int alterationStep = 0; alterationStep < alterationsCount; ++alterationStep) {
-        for (size_t alterationSubNoteIdx = 0; alterationSubNoteIdx < pitchOffsets.size(); ++alterationSubNoteIdx) {
+        size_t heldNotesCount = 1;
+        for (size_t alterationSubNoteIdx = 0; alterationSubNoteIdx < pitchOffsets.size(); alterationSubNoteIdx += heldNotesCount) {
+            // Equal notes before and after a trill are one held note, not struck again
+            heldNotesCount = 1;
+            while (holdsEqualNotes && alterationSubNoteIdx + heldNotesCount < pitchOffsets.size()
+                   && pitchOffsets.at(alterationSubNoteIdx + heldNotesCount) == pitchOffsets.at(alterationSubNoteIdx)) {
+                ++heldNotesCount;
+            }
+
             NominalNoteCtx subNoteCtx(noteCtx);
-            subNoteCtx.duration = durationStep;
+            subNoteCtx.duration = durationStep * heldNotesCount;
             subNoteCtx.pitchLevel += pitchOffsets.at(alterationSubNoteIdx);
 
             int utick = timestampToTick(subNoteCtx.chordCtx.score, subNoteCtx.timestamp);
@@ -431,7 +458,7 @@ void OrnamentsRenderer::createEvents(const ArticulationType type, NominalNoteCtx
 
             result.emplace_back(buildNoteEvent(subNoteCtx));
 
-            noteCtx.timestamp += durationStep;
+            noteCtx.timestamp += durationStep * heldNotesCount;
         }
     }
 }
@@ -449,7 +476,8 @@ float DisclosurePattern::subNoteDurationTicks(const double bps) const
     return boundaries.lowTempoDurationTicks;
 }
 
-DisclosurePattern DisclosurePattern::buildActualPattern(const Note* note, const IntervalsInfo& intervalsInfo, const double bps) const
+DisclosurePattern DisclosurePattern::buildActualPattern(const Note* note, const IntervalsInfo& intervalsInfo, const double bps,
+                                                        const int durationTicks) const
 {
     DisclosurePattern result = *this;
 
@@ -458,6 +486,18 @@ DisclosurePattern DisclosurePattern::buildActualPattern(const Note* note, const 
     result.updatePitchOffsets(note, intervalsInfo, result.suffixPitchOffsets);
 
     float subNoteTicks = subNoteDurationTicks(bps);
+
+    // On a short note, the ornament gets quicker so that all of it fits: what comes before and after, and once the rest.
+    // Where that would be too quick to hear, the note is played without it.
+    const size_t fixedCount = prefixPitchOffsets.size() + suffixPitchOffsets.size();
+    const float fittingTicks = durationTicks / static_cast<float>(fixedCount + alterationStepPitchOffsets.size());
+    if (fixedCount > 0 && fittingTicks < subNoteTicks) {
+        subNoteTicks = fittingTicks;
+        result.isAlterationsRepeatAllowed = false;
+        if (fittingTicks * MAX_NOTES_PER_SECOND < bps * Constants::DIVISION) {
+            result.boundaries.lowTempoDurationTicks = durationTicks;
+        }
+    }
 
     result.prefixDurationTicks = muse::RealRound(prefixPitchOffsets.size() * subNoteTicks, 0);
     result.suffixDurationTicks = muse::RealRound(suffixPitchOffsets.size() * subNoteTicks, 0);
@@ -474,6 +514,12 @@ void DisclosurePattern::updatePitchOffsets(const Note* note, const IntervalsInfo
         }
 
         semitone_t semitones = 0;
+
+        const int steps = pitchOffset / PITCH_LEVEL_STEP;
+        if (std::abs(steps) > 1) { // a third is not twice a second: it depends on the scale
+            pitchOffset = chromaticPitchSteps(note, note, steps) * PITCH_LEVEL_STEP;
+            continue;
+        }
 
         if (pitchOffset < 0) {
             if (intervalsInfo.intervalBelowIsAuto) {
