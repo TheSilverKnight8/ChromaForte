@@ -23,6 +23,7 @@
 #include "synthresolver.h"
 
 #include "audio/common/audiosanitizer.h"
+#include "audio/common/defaultpiano.h"
 
 #include "log.h"
 
@@ -71,9 +72,15 @@ ISynthesizerPtr SynthResolver::resolveSynth(const TrackId trackId, const AudioIn
     return resolver->resolveSynth(trackId, params, spec);
 }
 
-ISynthesizerPtr SynthResolver::resolveDefaultSynth(const TrackId trackId) const
+ISynthesizerPtr SynthResolver::resolveDefaultSynth(const TrackId trackId, const PlaybackSetupData& setupData) const
 {
     ONLY_AUDIO_ENGINE_THREAD;
+
+    if (isAcousticPiano(setupData)) {
+        if (ISynthesizerPtr piano = resolveSynth(trackId, { defaultPianoResourceMeta(), {} }, m_defaultOutputSpec, setupData)) {
+            return piano;
+        }
+    }
 
     return resolveSynth(trackId, m_defaultInputParams, m_defaultOutputSpec, {});
 }

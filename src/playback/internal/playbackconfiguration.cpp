@@ -400,9 +400,6 @@ bool PlaybackConfiguration::shouldMeasureInputLag() const
 
 const SoundProfileName& PlaybackConfiguration::fallbackSoundProfileStr() const
 {
-    if (musesamplerInfo() && musesamplerInfo()->isLoaded()) {
-        return MUSESOUNDS_PROFILE_NAME;
-    }
-
+    // Also if Muse Sounds is installed: the default piano is Salamander Grand (SPEC.md, section 4), which belongs to this profile
     return BASIC_PROFILE_NAME;
 }

@@ -29,6 +29,7 @@
 #include "types/bytearray.h"
 
 #include "audio/common/audioutils.h"
+#include "audio/common/defaultpiano.h"
 
 using namespace mu::project;
 using namespace muse;
@@ -55,6 +56,32 @@ static void doCompatibilityConversions(AudioResourceMeta& meta)
         const String& museUID = meta.attributeVal(u"museUID");
         if (!museUID.empty()) {
             meta.id = museUID.toStdString();
+        }
+    }
+}
+
+//! Scores that Chromaforte has saved have this key. MuseScore ignores it, and leaves it out when it saves the score.
+static const QString CHROMAFORTE_KEY("chromaforte");
+static constexpr int CHROMAFORTE_VERSION = 1;
+
+//! In scores that were not saved by Chromaforte, Salamander Grand takes the place of the piano of MuseScore's basic sound
+static void replaceBasicPiano(AudioInputParams& params)
+{
+    if (params.resourceMeta.type != AudioResourceType::FluidSoundfont) {
+        return;
+    }
+
+    for (const std::string& soundFont : { "MS Basic", "MuseScore_General" /* until MuseScore 4.0 */ }) {
+        if (params.resourceMeta.id == soundFont) {
+            // "Choose automatically": this depends on the instrument, see PlaybackController::doAddTrack
+            params = AudioInputParams();
+            return;
+        }
+
+        if (params.resourceMeta.id == soundFont + "\\0\\0") { // the preset "Grand Piano"
+            params = AudioInputParams();
+            params.resourceMeta = defaultPianoResourceMeta();
+            return;
         }
     }
 }
@@ -299,6 +326,10 @@ Ret ProjectAudioSettings::read(const engraving::MscReader& reader)
 
         doCompatibilityConversions(inParams.resourceMeta);
 
+        if (!rootObj.contains(CHROMAFORTE_KEY)) {
+            replaceBasicPiano(inParams);
+        }
+
         m_trackInputParamsMap.emplace(id, std::move(inParams));
         m_trackOutputParamsMap.emplace(id, std::move(outParams));
     }
@@ -316,6 +347,7 @@ Ret ProjectAudioSettings::read(const engraving::MscReader& reader)
 Ret ProjectAudioSettings::write(engraving::MscWriter& writer, notation::INotationSoloMuteStatePtr masterSoloMuteStatePtr)
 {
     QJsonObject rootObj;
+    rootObj[CHROMAFORTE_KEY] = CHROMAFORTE_VERSION;
     rootObj["master"] = outputParamsToJson(m_masterOutputParams);
 
     QJsonArray auxArray;

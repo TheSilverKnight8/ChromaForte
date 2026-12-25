@@ -57,7 +57,7 @@ public:
 
     virtual ISynthesizerPtr resolveSynth(const TrackId trackId, const AudioInputParams& params, const OutputSpec& spec,
                                          const PlaybackSetupData& setupData) const = 0;
-    virtual ISynthesizerPtr resolveDefaultSynth(const TrackId trackId) const = 0;
+    virtual ISynthesizerPtr resolveDefaultSynth(const TrackId trackId, const mpe::PlaybackSetupData& setupData = {}) const = 0;
     virtual AudioInputParams resolveDefaultInputParams() const = 0;
     virtual AudioResourceMetaList resolveAvailableResources() const = 0;
     virtual SoundPresetList resolveAvailableSoundPresets(const AudioResourceMeta& resourceMeta) const = 0;

@@ -80,6 +80,7 @@ public:
 
 private:
     friend class NotationProject;
+    friend class Project_AudioSettingsTests;
     ProjectAudioSettings(const muse::modularity::ContextPtr& iocCtx)
         : muse::Contextable(iocCtx) {}
 

@@ -9,8 +9,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
-4. **Written markings** (SPEC 3.5). **(in progress)**
-5. **Sound** (SPEC 4).
+4. **Written markings** (SPEC 3.5). **(done, merged)**
+5. **Sound** (SPEC 4). **(in progress)**
 6. **Performance editor** (SPEC 5).
 7. **Piano roll** (SPEC 6).
 8. **Tuning** from Caleb's use.
@@ -35,6 +35,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Making a selected note longer, up to the next note | The next note stays and the two overlap. |
 | Stage 4: crescendo and diminuendo hairpins | Same as dynamics: one staff by default, with the option to apply them to both. |
 | Stage 4: una corda, tre corde and the sostenuto pedal | Added to the Keyboard palette, and they play back. Una corda is a softer version of the normal sound. |
+| Stage 4 | Approved: "Merge and start Stage 5." |
+| Stage 5: the key and pedal noises recorded with Salamander | They are played. |
+| Stage 5: which of Salamander's two tunings | As recorded. |
+| Stage 5: recording quality in the download | 16-bit, with every recording kept. |
+| Stage 5: scores saved with MuseScore's basic piano sound | They switch to Salamander when they open. The file only changes when it is saved, and the basic sound can still be picked in the Mixer. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -103,7 +108,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -254,6 +259,54 @@ The random marking test found these with hidden layers on. It adds, moves and de
 - Opening a file could make an accent end too early or be missed by a hairpin (`hiddenlayers::prepareAfterReading`).
 - A tuplet with a rest that does not show could come back with wrong rests and beams (the same function).
 - A note in a tuplet could be made longer than the tuplet (`Score::splitGapToMeasureBoundaries`), or be put on top of a tuplet inside it (`Score::makeGap`).
+
+## Stage 5: what was found out (SPEC 8: can the app play Salamander's files directly?)
+
+- No. MuseScore's own player (FluidSynth) opens `.sf2` and `.sf3` files. Salamander Grand comes as an `.sfz` file with 641 recordings: 16 loudness levels, and separate recordings for key release, pedal noise and string resonance.
+- An open-source `.sfz` player, sfizz 1.2.3 (BSD 2-Clause license, allowed in a GPL app), was tried in the build container and plays it: all 16 loudness levels, the whole keyboard, the sustain pedal and the sostenuto pedal.
+- FreePats offers the same piano as one `.sf2` file (296 MB). The `.sf2` format has no recordings that start when a key is let go.
+- License: Creative Commons Attribution 3.0, both on FreePats and in the `sfzinstruments/SalamanderGrandPiano` repository. The author is Alexander Holm; the retuned version is by Markus Fiedler and the `.sfz` version by kinwie.
+- Size: 713 MB as published (48 kHz, 24-bit). 178 MB in 16-bit.
+
+## Claude Code's calls in Stage 5 (revisable)
+
+### How the piano plays (SPEC 4)
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| Layers | They share one keyboard and one set of pedals. A key stays down as long as one layer holds it, and a pedal line in one layer holds the notes of all. | It is one piano, and the layers do not show. |
+| Two layers strike the same key at the same moment | It is struck once, as loud as the louder note. | |
+| A layer strikes a key that another layer holds | It is struck again, and stays down until the last note on it ends. | |
+| "Let ring" ties | They hold only the notes of their own layer, as in MuseScore. | A pedal would also hold what other layers are playing. |
+| Overall loudness | That of the published `.sfz` file, nothing added. Soft and medium notes are about 7 dB softer than MuseScore's basic piano, and *fff* is about as loud. | Salamander has a wider range between soft and loud. Louder would distort in the loudest chords. |
+| Glissandos and bends | They bend every note that sounds at that moment. | The player has one bend for the whole piano. |
+| Recordings | 24 bits rounded to 16, all 641 of them. No sample is off by more than half a step, except the very peak of two release noises. | |
+
+### Which sound a score gets
+
+| Item | Choice |
+| --- | --- |
+| Instruments that get Salamander | Piano, grand piano and upright piano. Other keyboards, such as harpsichord and electric piano, keep MuseScore's basic sounds. |
+| Older scores | "MS Basic" and its preset "Grand Piano" become Salamander when the score opens. Opening alone does not mark the score as changed. |
+| The basic sound picked on purpose | It stays: Chromaforte writes a mark into the sound settings of the files it saves, and only replaces the sound in files without it. |
+| A Muse Sounds piano that is not there | Salamander, no longer the basic sound. |
+| Loudness, reverb and other Mixer settings of older scores | They stay as they are. |
+
+### Adding other pianos
+
+| Item | Choice |
+| --- | --- |
+| How | Drag an `.sf2`, `.sf3` or `.sfz` file onto the window, as in MuseScore. Then pick it in the Mixer, under SoundFonts. |
+| `.sfz` pianos | The file is copied into the SoundFonts folder with all its recordings. |
+| Recordings that are missing | If all are missing, the piano is not added, and a message says why. If some are, the question before adding it says so. |
+
+### How it is built
+
+| Item | Choice | Why |
+| --- | --- | --- |
+| The recordings | Fetched from the `sfzinstruments` repository and converted each time the app is built. One fixed version, which git checks. | They are too large for this repository. |
+| The player | sfizz 1.2.3, kept in this repository, with one repair from its newer versions: a fast export could cut notes short. | |
+| Credits | About shows those of Salamander. The licenses of the player and the piano are installed next to the sounds. | CC BY 3.0 asks for credit. |
 
 ## Known limits
 

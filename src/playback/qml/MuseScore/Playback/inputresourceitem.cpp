@@ -509,6 +509,13 @@ QVariantMap InputResourceItem::buildSoundFontMenuItem(const muse::String& soundF
         }
     }
 
+    // An .sfz file has one sound, so there is nothing to choose inside it
+    if (resourcesByBank.empty()) {
+        return buildMenuItem(makeMenuResourceItemId(chooseAutomaticMeta.type, QString::fromStdString(chooseAutomaticMeta.id)),
+                             soundFont,
+                             isCurrentSoundFont);
+    }
+
     QVariantList bankItems;
 
     for (const auto& bankPair : resourcesByBank) {

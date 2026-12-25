@@ -65,3 +65,7 @@ else()
 endif()
 
 target_link_libraries(muse_audio_main PRIVATE muse_audio_common)
+
+if (NOT OS_IS_WASM)
+    target_link_libraries(muse_audio_main PRIVATE sfizz) # reads .sfz files
+endif()

@@ -22,6 +22,8 @@
 
 #include "soundprofilesrepository.h"
 
+#include "audio/common/defaultpiano.h"
+
 #include "log.h"
 
 using namespace mu::playback;
@@ -33,6 +35,10 @@ void SoundProfilesRepository::init()
     SoundProfile basicProfile;
     basicProfile.type = SoundProfileType::Basic;
     basicProfile.name = config()->basicSoundProfileName();
+    for (const mpe::PlaybackSetupData& piano : ACOUSTIC_PIANOS) {
+        basicProfile.data.emplace(piano, defaultPianoResourceMeta());
+    }
+
     m_profilesMap.emplace(basicProfile.name, std::move(basicProfile));
 
     SoundProfile museProfile;

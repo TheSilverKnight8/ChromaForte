@@ -178,7 +178,7 @@ void EventAudioSource::applyInputParams(const AudioInputParams& requiredParams)
     m_synth = synthResolver()->resolveSynth(m_trackId, requiredParams, m_outputSpec, m_playbackData.setupData);
 
     if (!m_synth) {
-        m_synth = synthResolver()->resolveDefaultSynth(m_trackId);
+        m_synth = synthResolver()->resolveDefaultSynth(m_trackId, m_playbackData.setupData);
         IF_ASSERT_FAILED(m_synth) {
             LOGE() << "Default synth not found!";
             return;
