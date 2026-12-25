@@ -11,8 +11,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
 4. **Written markings** (SPEC 3.5). **(done, merged)**
 5. **Sound** (SPEC 4). **(done, merged)**
-6. **Performance editor** (SPEC 5). **(in progress)**
-7. **Piano roll** (SPEC 6).
+6. **Performance editor** (SPEC 5). **(done, merged)**
+7. **Piano roll** (SPEC 6). **(in progress)**
 8. **Tuning** from Caleb's use.
 
 ## Caleb's answers
@@ -45,6 +45,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 6: where the performance is heard | Only in the Performance tab. The Score tab plays the score as written. Audio export asks which of the two to export. |
 | Stage 6: repeated sections | Shown in the order they are played, so each time can be shaped separately. |
 | Stage 6: performances in one score | One, saved in the same file. |
+| Stage 6 | Approved: "Merge Stage 6 and start Stage 7." |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
