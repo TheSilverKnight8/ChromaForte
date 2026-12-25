@@ -41,6 +41,7 @@ void AnnotationsMetaParser::doParse(const EngravingItem* item, const RenderingCo
         const DynamicType dynamicType = dynamic->dynamicType();
 
         if (dynamicType == DynamicType::S
+            || dynamicType == DynamicType::FZ
             || dynamicType == DynamicType::SF
             || dynamicType == DynamicType::SFF
             || dynamicType == DynamicType::SFFF

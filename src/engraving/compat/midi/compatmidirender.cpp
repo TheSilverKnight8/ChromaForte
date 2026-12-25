@@ -1,6 +1,7 @@
 #include "compatmidirender.h"
 
 #include <cmath>
+#include <set>
 #include <tuple>
 
 #include "global/realfn.h"
@@ -13,6 +14,7 @@
 #include "dom/dynamic.h"
 #include "dom/easeInOut.h"
 #include "dom/glissando.h"
+#include "dom/hiddenlayers.h"
 #include "dom/instrument.h"
 #include "dom/masterscore.h"
 #include "dom/measure.h"
@@ -223,7 +225,7 @@ std::vector<NoteEventList> CompatMidiRender::renderChord(const CompatMidiRendere
 
     bool tremolo = false;
 
-    if (chord->arpeggio() && chord->arpeggio()->playArpeggio()) {
+    if (hiddenlayers::arpeggioOf(chord) && hiddenlayers::arpeggioOf(chord)->playArpeggio()) {
         CompatMidiRender::renderArpeggio(chord, ell, ontime);
         arpeggio = true;
     } else {
@@ -281,13 +283,27 @@ std::vector<NoteEventList> CompatMidiRender::renderChord(const CompatMidiRendere
 
 void CompatMidiRender::renderArpeggio(Chord* chord, std::vector<NoteEventList>& ell, int ontime)
 {
+    const Arpeggio* arpeggio = hiddenlayers::arpeggioOf(chord);
     int notes = int(chord->notes().size());
+    int shortest = chord->upNote()->playTicks();
+    // Over several chords their notes sound one after the other, as one chord
+    std::set<int> pitches;
+    if (hiddenlayers::enabled() && arpeggio->span() > 1) {
+        for (const Chord* c : arpeggio->chords()) {
+            shortest = std::min(shortest, c->upNote()->playTicks());
+            for (const mu::engraving::Note* note : c->notes()) {
+                pitches.insert(note->pitch());
+            }
+        }
+        notes = int(pitches.size());
+    }
     int l = 64;
-    while (l && (l * notes > chord->upNote()->playTicks())) {
+    while (l && (l * notes > shortest)) {
         l = 2 * l / 3;
     }
+    notes = int(chord->notes().size());
     int start, end, step;
-    bool up = chord->arpeggio()->arpeggioType() != ArpeggioType::DOWN && chord->arpeggio()->arpeggioType() != ArpeggioType::DOWN_STRAIGHT;
+    bool up = arpeggio->arpeggioType() != ArpeggioType::DOWN && arpeggio->arpeggioType() != ArpeggioType::DOWN_STRAIGHT;
     if (up) {
         start = 0;
         end   = notes;
@@ -302,9 +318,14 @@ void CompatMidiRender::renderArpeggio(Chord* chord, std::vector<NoteEventList>& 
         NoteEventList* events = &(ell)[i];
         events->clear();
 
+        if (!pitches.empty()) {
+            const int below = int(std::distance(pitches.begin(), pitches.find(chord->notes()[i]->pitch())));
+            j = up ? below : int(pitches.size()) - 1 - below;
+        }
+
         auto tempoRatio = chord->score()->tempomap()->multipliedTempo(chord->tick().ticks()).val / Constants::DEFAULT_TEMPO.val;
         int ot = (l * j * 1000) / chord->upNote()->playTicks()
-                 * tempoRatio * chord->arpeggio()->Stretch();
+                 * tempoRatio * arpeggio->Stretch();
         ot = std::clamp(ot + ontime, ot, 1000);
 
         events->push_back(NoteEvent(0, ot, 1000 - ot));

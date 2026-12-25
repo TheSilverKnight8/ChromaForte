@@ -53,6 +53,8 @@
 #include "dom/note.h"
 #include "dom/noteevent.h"
 #include "dom/part.h"
+#include "dom/pedal.h"
+#include "dom/playtechannotation.h"
 #include "dom/repeatlist.h"
 #include "dom/score.h"
 #include "dom/segment.h"
@@ -1508,11 +1510,8 @@ void CompatMidiRendererInternal::doRenderSpanners(EventsHolder& events, Spanner*
 
     for (const auto& pe : pedalEventList) {
         NPlayEvent event;
-        if (pe.on) {
-            event = NPlayEvent(ME_CONTROLLER, static_cast<uint8_t>(channel), CTRL_SUSTAIN, 127);
-        } else {
-            event = NPlayEvent(ME_CONTROLLER, static_cast<uint8_t>(channel), CTRL_SUSTAIN, 0);
-        }
+        const int controller = toPedal(s)->isSostenuto() ? CTRL_SOSTENUTO : CTRL_SUSTAIN;
+        event = NPlayEvent(ME_CONTROLLER, static_cast<uint8_t>(channel), controller, pe.on ? 127 : 0);
         event.setOriginatingStaff(pe.staffIdx);
         event.setEffect(effect);
         events[channel].emplace(pe.tick, event);
@@ -1544,6 +1543,28 @@ static Trill* findFirstTrill(Chord* chord)
     return nullptr;
 }
 
+//! Una corda and tre corde
+void CompatMidiRendererInternal::renderSoftPedal(EventsHolder& events)
+{
+    for (const Segment* seg = score->firstSegment(SegmentType::All); seg; seg = seg->next1()) {
+        for (const EngravingItem* item : seg->annotations()) {
+            if (!item->isPlayTechAnnotation() || !item->part() || !toPlayTechAnnotation(item)->playPlayTechAnnotation()) {
+                continue;
+            }
+            const PlayingTechniqueType type = toPlayTechAnnotation(item)->techniqueType();
+            if (type != PlayingTechniqueType::UnaCorda && type != PlayingTechniqueType::TreCorde) {
+                continue;
+            }
+            const int idx = item->staff()->channel(seg->tick(), 0);
+            const int channel = item->part()->instrument(seg->tick())->channel(idx)->channel();
+            NPlayEvent event(ME_CONTROLLER, static_cast<uint8_t>(channel), CTRL_SOFT_PEDAL,
+                             type == PlayingTechniqueType::UnaCorda ? 127 : 0);
+            event.setOriginatingStaff(int(item->staffIdx()));
+            events[channel].emplace(seg->tick().ticks(), event);
+        }
+    }
+}
+
 void CompatMidiRendererInternal::renderScore(EventsHolder& events, const Context& context, bool expandRepeats)
 {
     UNUSED(expandRepeats);
@@ -1571,6 +1592,7 @@ void CompatMidiRendererInternal::renderScore(EventsHolder& events, const Context
 
     // create sustain pedal events
     renderSpanners(events, pitchWheelRender);
+    renderSoftPedal(events);
 
     EventsHolder pitchWheelEvents = pitchWheelRender.renderPitchWheel();
     events.mergePitchWheelEvents(pitchWheelEvents);

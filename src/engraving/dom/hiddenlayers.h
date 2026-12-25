@@ -111,6 +111,9 @@ std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffI
 //! For an arpeggio that is about to be added: it covers all notes that start together on the staff. Undoable.
 void spanWholeStaff(Arpeggio* arpeggio);
 
+//! The arpeggio a chord is played with. With hidden layers this can be one that starts in another chord.
+const Arpeggio* arpeggioOf(const Chord* chord);
+
 //! The second chord for a two-note tremolo, put in the same layer as the first. Undoable. nullptr if there is none.
 Chord* secondChordForTremolo(Chord* first);
 

@@ -39,16 +39,21 @@
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/ornament.h"
 #include "engraving/dom/ottava.h"
 #include "engraving/dom/part.h"
+#include "engraving/dom/pedal.h"
 #include "engraving/dom/pitchspelling.h"
+#include "engraving/dom/playtechannotation.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
 #include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
+#include "engraving/dom/tremolosinglechord.h"
 #include "engraving/dom/tremolotwochord.h"
+#include "engraving/dom/trill.h"
 #include "engraving/dom/utils.h"
 #include "engraving/editing/undo.h"
 #include "engraving/playback/playbackcontext.h"
@@ -81,6 +86,10 @@ struct Sound {
     int level = 0; // as asked by the dynamics
     int loudest = 0; // with accents and the like
     int end() const { return start + length; }
+    bool operator==(const Sound& s) const
+    {
+        return std::tie(start, pitch, length, level, loudest) == std::tie(s.start, s.pitch, s.length, s.level, s.loudest);
+    }
 };
 }
 
@@ -287,12 +296,33 @@ public:
         score->selection().updateSelectedElements();
     }
 
+    template<class T>
+    T* addLine(T* line, const Fraction& from, const Fraction& to, staff_idx_t staffIdx = 0)
+    {
+        line->setTrack(staff2track(staffIdx));
+        line->setTrack2(staff2track(staffIdx));
+        line->setTick(from);
+        line->setTick2(to);
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        score->undoAddElement(line);
+        score->endCmd();
+        return line;
+    }
+
     //! What the piano plays, in order, with the app's own rules for articulations
     std::vector<Sound> play() const
     {
         PlaybackModel model(muse::modularity::globalCtx());
-        model.profilesRepository.set(std::make_shared<muse::mpe::ArticulationProfilesRepository>(muse::modularity::globalCtx()));
-        model.load(score);
+        return play(model);
+    }
+
+    //! With a model that is loaded already: as the app does while the score is edited
+    std::vector<Sound> play(PlaybackModel& model) const
+    {
+        if (!model.profilesRepository()) {
+            model.profilesRepository.set(std::make_shared<muse::mpe::ArticulationProfilesRepository>(muse::modularity::globalCtx()));
+            model.load(score);
+        }
         const Part* part = score->parts().front();
         std::vector<Sound> sounds;
         for (const auto& [time, events] : model.resolveTrackPlaybackData(part->id(), part->instrumentId()).originEvents) {
@@ -1393,7 +1423,7 @@ TEST_F(Engraving_HiddenLayersTests, markingsAboveOrBelow)
 
     for (Note* note : { upper, lower }) {
         Fermata* fermata = Factory::createFermata(score->dummy()->segment());
-        fermata->setSymId(SymId::fermataAbove);
+        fermata->setSymIdAndTimeStretch(SymId::fermataAbove);
         const EngravingItem* dropped = drop(fermata, note);
         ASSERT_TRUE(dropped);
         EXPECT_EQ(dropped->placement(), note == upper ? PlacementV::ABOVE : PlacementV::BELOW);
@@ -1602,4 +1632,245 @@ TEST_F(Engraving_HiddenLayersTests, arpeggioDownwards)
     const std::vector<Sound> sounds = play();
     EXPECT_EQ(soundOf(sounds, C5).start, 0);
     EXPECT_EQ(soundOf(sounds, E4).start, 60);
+}
+
+TEST_F(Engraving_HiddenLayersTests, unaCorda)
+{
+    using muse::mpe::DYNAMIC_LEVEL_STEP;
+    for (int i = 0; i < 8; ++i) {
+        click(Fraction(i, 4), i % 2 ? E4 : F4, DurationType::V_QUARTER);
+        click(Fraction(i, 4), C3, DurationType::V_QUARTER, 1);
+    }
+    addDynamic(DynamicType::P, noteAt(Fraction(0, 1), F4));
+    const std::vector<Sound> before = play();
+
+    auto add = [this](PlayingTechniqueType type, const Fraction& tick) {
+        PlayTechAnnotation* text = Factory::createPlayTechAnnotation(score->dummy()->segment(), type, TextStyleType::STAFF);
+        text->setXmlText(type == PlayingTechniqueType::UnaCorda ? u"una corda" : u"tre corde");
+        return toPlayTechAnnotation(drop(text, noteAt(tick, tick == Fraction(1, 4) ? E4 : F4)));
+    };
+    PlayTechAnnotation* unaCorda = add(PlayingTechniqueType::UnaCorda, Fraction(1, 4));
+    add(PlayingTechniqueType::TreCorde, Fraction(1, 1));
+    Dynamic* f = addDynamic(DynamicType::F, noteAt(Fraction(1, 2), F4));
+
+    // One step softer from there on, on both staves, also when the dynamics change; then as before
+    using muse::mpe::dynamicLevelFromType;
+    using Level = muse::mpe::DynamicType;
+    const std::vector<Sound> sounds = play();
+    ASSERT_EQ(sounds.size(), 16u);
+    EXPECT_EQ(soundOf(sounds, F4, 0).level, dynamicLevelFromType(Level::p));
+    EXPECT_EQ(soundOf(sounds, E4, 500).level, dynamicLevelFromType(Level::pp));
+    EXPECT_EQ(soundOf(sounds, F4, 1000).level, dynamicLevelFromType(Level::mf));
+    EXPECT_EQ(soundOf(sounds, C3, 0).level, dynamicLevelFromType(Level::Natural));
+    EXPECT_EQ(soundOf(sounds, C3, 500).level, dynamicLevelFromType(Level::Natural) - DYNAMIC_LEVEL_STEP);
+    EXPECT_EQ(soundOf(sounds, C3, 2000).level, dynamicLevelFromType(Level::Natural));
+    EXPECT_EQ(soundOf(sounds, F4, 2000).level, dynamicLevelFromType(Level::f));
+    checkSaveAndOpen(u"23-una-corda");
+
+    // Its "Play" option in Properties
+    unaCorda->undoChangeProperty(Pid::PLAY, false);
+    remove(f);
+    EXPECT_EQ(play(), before);
+}
+
+TEST_F(Engraving_HiddenLayersTests, accentsOfDynamics)
+{
+    using muse::mpe::dynamicLevelFromType;
+    using Level = muse::mpe::DynamicType;
+    for (int i = 0; i < 4; ++i) {
+        click(Fraction(i, 4), F4, DurationType::V_QUARTER);
+        click(Fraction(i, 4), C3, DurationType::V_QUARTER, 1);
+    }
+    addDynamic(DynamicType::P, noteAt(Fraction(0, 1), F4));
+    addDynamic(DynamicType::PP, noteAt(Fraction(0, 1), C3, 1));
+    const std::vector<Sound> before = play();
+
+    for (DynamicType type : { DynamicType::FZ, DynamicType::SF, DynamicType::SFZ }) {
+        Dynamic* accent = addDynamic(type, noteAt(Fraction(1, 4), F4));
+        std::vector<Sound> sounds = play();
+        EXPECT_EQ(soundOf(sounds, F4, 500).level, dynamicLevelFromType(Level::f));
+        EXPECT_GT(soundOf(sounds, F4, 500).loudest, soundOf(before, F4, 500).loudest);
+        EXPECT_EQ(soundOf(sounds, F4, 1000).level, dynamicLevelFromType(Level::p));
+        EXPECT_EQ(soundOf(sounds, C3, 500), soundOf(before, C3, 500));
+
+        // For both staves: after it, each goes on with its own dynamic
+        accent->undoChangeProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
+        sounds = play();
+        EXPECT_EQ(soundOf(sounds, F4, 500).loudest, soundOf(sounds, C3, 500).loudest);
+        EXPECT_EQ(soundOf(sounds, F4, 1000).level, dynamicLevelFromType(Level::p));
+        EXPECT_EQ(soundOf(sounds, C3, 1000).level, dynamicLevelFromType(Level::pp));
+        remove(accent);
+        EXPECT_EQ(play(), before);
+    }
+}
+
+TEST_F(Engraving_HiddenLayersTests, hairpinsOnOneOrBothStaves)
+{
+    for (int i = 0; i < 8; ++i) {
+        click(Fraction(i, 4), F4, DurationType::V_QUARTER);
+        click(Fraction(i, 4), C3, DurationType::V_QUARTER, 1);
+    }
+    addDynamic(DynamicType::P, noteAt(Fraction(0, 1), F4));
+    addDynamic(DynamicType::F, noteAt(Fraction(0, 1), C3, 1));
+
+    selectRange(Fraction(0, 1), Fraction(1, 1), 0, 1);
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->addHairpins(HairpinType::CRESC_HAIRPIN);
+    score->endCmd();
+    ASSERT_EQ(score->spannerMap().map().size(), 1u);
+    Hairpin* hairpin = toHairpin(score->spannerMap().map().begin()->second);
+    EXPECT_EQ(hairpin->voiceAssignment(), VoiceAssignment::ALL_VOICE_IN_STAFF);
+
+    auto rises = [this](int pitch) {
+        const std::vector<Sound> sounds = play();
+        return soundOf(sounds, pitch, 0).level < soundOf(sounds, pitch, 1000).level
+               && soundOf(sounds, pitch, 1000).level < soundOf(sounds, pitch, 2000).level;
+    };
+    const int f = muse::mpe::dynamicLevelFromType(muse::mpe::DynamicType::f);
+    EXPECT_TRUE(rises(F4));
+    EXPECT_EQ(soundOf(play(), C3, 2000).level, f);
+
+    // For both: each from its own level
+    hairpin->undoChangeProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
+    EXPECT_TRUE(rises(F4));
+    EXPECT_TRUE(rises(C3));
+    EXPECT_EQ(soundOf(play(), C3, 0).level, f);
+    EXPECT_GT(soundOf(play(), C3, 2000).level, f);
+    EXPECT_LT(soundOf(play(), F4, 2000).level, f);
+    checkSaveAndOpen(u"24-hairpin");
+}
+
+TEST_F(Engraving_HiddenLayersTests, sostenutoPedal)
+{
+    click(Fraction(0, 1), E4, DurationType::V_HALF);
+    click(Fraction(0, 1), C5, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C3 + 7, DurationType::V_QUARTER, 1);
+    click(Fraction(1, 4), C3, DurationType::V_QUARTER, 1);
+    click(Fraction(1, 2), C3 + 7, DurationType::V_HALF, 1);
+    click(Fraction(1, 2), G4, DurationType::V_QUARTER);
+    click(Fraction(3, 4), E4, DurationType::V_QUARTER);
+    click(Fraction(1, 1), E4, DurationType::V_QUARTER);
+    click(Fraction(5, 4), G4, DurationType::V_QUARTER);
+    const std::vector<Sound> before = play();
+    PlaybackModel live(muse::modularity::globalCtx());
+    EXPECT_EQ(play(live), before);
+
+    Pedal* pedal = Factory::createPedal(score->dummy());
+    pedal->setSostenutoText();
+    EXPECT_TRUE(pedal->isSostenuto());
+    addLine(pedal, Fraction(1, 4), Fraction(1, 1), 1);
+
+    // Held: what is down when the pedal goes down, on both staves, until it goes up. C5 is over, G4 comes later.
+    std::vector<Sound> sounds = play();
+    ASSERT_EQ(sounds.size(), before.size());
+    EXPECT_EQ(soundOf(sounds, C3).end(), 2000);
+    EXPECT_EQ(soundOf(sounds, E4).end(), 1500); // struck again there, ...
+    EXPECT_EQ(soundOf(sounds, E4, 1500).end(), 2000); // ... and held by the pedal like the first time
+    EXPECT_EQ(soundOf(sounds, C5), soundOf(before, C5));
+    EXPECT_EQ(soundOf(sounds, G4), soundOf(before, G4));
+    EXPECT_EQ(soundOf(sounds, E4, 2000), soundOf(before, E4, 2000));
+    checkSaveAndOpen(u"25-sostenuto");
+
+    // The same while editing, when the app only works out the changed part again
+    EXPECT_EQ(play(live), sounds);
+    remove(noteAt(Fraction(3, 4), E4));
+    sounds = play();
+    EXPECT_EQ(soundOf(sounds, E4).end(), 2000);
+    EXPECT_EQ(play(live), sounds);
+    click(Fraction(3, 4), C3, DurationType::V_QUARTER, 1);
+    EXPECT_EQ(play(live), play());
+    click(Fraction(1, 1), C3, DurationType::V_QUARTER, 1);
+    EXPECT_EQ(play(live), play());
+
+    // As typed text
+    pedal->undoChangeProperty(Pid::BEGIN_TEXT, String(u"<i>Sost. Ped.</i>"));
+    EXPECT_TRUE(pedal->isSostenuto());
+    // As the normal pedal
+    pedal->undoChangeProperty(Pid::BEGIN_TEXT, Pedal::PEDAL_SYMBOL);
+    EXPECT_FALSE(pedal->isSostenuto());
+    EXPECT_LT(soundOf(play(), E4).end(), 1500);
+    remove(pedal);
+    EXPECT_EQ(play(live), play());
+}
+
+TEST_F(Engraving_HiddenLayersTests, everyMarkingChangesThePlayback)
+{
+    // The note with the marking is not in the first layer
+    click(Fraction(0, 1), C4, DurationType::V_WHOLE);
+    click(Fraction(0, 1), C5, DurationType::V_HALF);
+    click(Fraction(1, 2), G4, DurationType::V_HALF);
+    click(Fraction(0, 1), C3, DurationType::V_WHOLE, 1);
+    const std::vector<Sound> before = play();
+    Note* note = noteAt(Fraction(0, 1), C5);
+    ASSERT_NE(track2voice(note->track()), 0);
+
+    auto expectChange = [&](EngravingItem* added, const char* name) {
+        ASSERT_TRUE(added) << name;
+        const std::vector<Sound> after = play();
+        EXPECT_NE(after, before) << name;
+        // The other notes stay as they are
+        EXPECT_EQ(soundOf(after, C4).level, soundOf(before, C4).level) << name;
+        EXPECT_EQ(soundOf(after, C3).start, soundOf(before, C3).start) << name;
+        remove(added);
+        EXPECT_EQ(play(), before) << name;
+    };
+
+    const std::vector<std::pair<SymId, const char*> > articulations = {
+        { SymId::articAccentAbove, "accent" }, { SymId::articStaccatoAbove, "staccato" },
+        { SymId::articStaccatissimoAbove, "staccatissimo" }, { SymId::articTenutoAbove, "tenuto" },
+        { SymId::articMarcatoAbove, "marcato" }, { SymId::articTenutoStaccatoAbove, "portato" },
+        { SymId::articAccentStaccatoAbove, "accent-staccato" }, { SymId::articMarcatoStaccatoAbove, "marcato-staccato" },
+        { SymId::articSoftAccentAbove, "soft accent" }, { SymId::articMarcatoTenutoAbove, "marcato-tenuto" },
+        { SymId::articStaccatissimoStrokeAbove, "staccatissimo stroke" }, { SymId::articStaccatissimoWedgeAbove, "staccatissimo wedge" },
+        { SymId::articTenutoAccentAbove, "tenuto-accent" },
+    };
+    for (const auto& [symbol, name] : articulations) {
+        Articulation* a = Factory::createArticulation(score->dummy()->chord());
+        a->setSymId(symbol);
+        drop(a, note);
+        ASSERT_EQ(note->chord()->articulations().size(), 1u) << name;
+        expectChange(note->chord()->articulations().front(), name);
+    }
+
+    const std::vector<std::pair<SymId, const char*> > ornaments = {
+        { SymId::ornamentTrill, "trill" }, { SymId::ornamentTurn, "turn" }, { SymId::ornamentTurnInverted, "inverted turn" },
+        { SymId::ornamentTurnSlash, "turn with slash" }, { SymId::ornamentMordent, "mordent" },
+        { SymId::ornamentShortTrill, "short trill" }, { SymId::ornamentTremblement, "tremblement" },
+        { SymId::ornamentPrallMordent, "prall mordent" }, { SymId::ornamentLinePrall, "line prall" },
+        { SymId::ornamentUpPrall, "up prall" }, { SymId::ornamentUpMordent, "up mordent" },
+        { SymId::ornamentDownMordent, "down mordent" }, { SymId::ornamentPrallDown, "prall down" },
+        { SymId::ornamentPrallUp, "prall up" }, 
+    };
+    for (const auto& [symbol, name] : ornaments) {
+        Ornament* o = Factory::createOrnament(score->dummy()->chord());
+        o->setSymId(symbol);
+        drop(o, note);
+        ASSERT_EQ(note->chord()->articulations().size(), 1u) << name;
+        expectChange(note->chord()->articulations().front(), name);
+    }
+
+    TremoloSingleChord* tremolo = Factory::createTremoloSingleChord(score->dummy()->chord());
+    tremolo->setTremoloType(TremoloType::R16);
+    drop(tremolo, note);
+    expectChange(note->chord()->tremoloSingleChord(), "tremolo");
+
+    Fermata* fermata = Factory::createFermata(score->dummy()->segment());
+    fermata->setSymIdAndTimeStretch(SymId::fermataAbove);
+    expectChange(drop(fermata, note), "fermata");
+
+    Breath* breath = Factory::createBreath(score->dummy()->segment());
+    breath->setSymId(SymId::caesura);
+    breath->setPause(2.0);
+    drop(breath, note);
+    Breath* added = nullptr;
+    for (Segment* s = score->firstSegment(SegmentType::Breath); s && !added; s = s->next1(SegmentType::Breath)) {
+        added = s->element(note->track()) ? toBreath(s->element(note->track())) : nullptr;
+        for (track_idx_t track = 0; !added && track < VOICES; ++track) {
+            added = s->element(track) ? toBreath(s->element(track)) : nullptr;
+        }
+    }
+    expectChange(added, "caesura");
+
+    Trill* trill = addLine(Factory::createTrill(score->dummy()), Fraction(0, 1), Fraction(1, 2));
+    expectChange(trill, "trill line");
 }

@@ -76,14 +76,6 @@ const ArticulationTypeSet& ArpeggioRenderer::supportedTypes()
     return types;
 }
 
-const Arpeggio* ArpeggioRenderer::arpeggioOf(const Chord* chord)
-{
-    if (chord->arpeggio() || !hiddenlayers::enabled() || chord->isGrace()) {
-        return chord->arpeggio();
-    }
-    return chord->spanArpeggio() && chord->spanArpeggio()->isArpeggio() ? chord->spanArpeggio() : nullptr;
-}
-
 //! An arpeggio can go over several chords, also on both staves. Their notes sound one after the other, as one chord.
 static void renderSpanned(const Arpeggio* arpeggio, const Chord* chord, bool isUp, const RenderingContext& ctx,
                           mpe::PlaybackEventList& result)
@@ -117,7 +109,7 @@ void ArpeggioRenderer::doRender(const EngravingItem* item, const mpe::Articulati
         return;
     }
 
-    const Arpeggio* arpeggio = arpeggioOf(chord);
+    const Arpeggio* arpeggio = hiddenlayers::arpeggioOf(chord);
     IF_ASSERT_FAILED(arpeggio) {
         return;
     }

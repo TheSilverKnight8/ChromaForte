@@ -87,6 +87,11 @@ private:
 
     using SoundFlagMap = std::unordered_map<staff_idx_t, const SoundFlag*>;
 
+    //! What the dynamics say, without the soft pedal (una corda)
+    muse::mpe::dynamic_level_t writtenDynamicLevel(const track_idx_t trackIdx, const int nominalPositionTick) const;
+    //! With the soft pedal: one step softer, like from p to pp
+    muse::mpe::dynamic_level_t withSoftPedal(muse::mpe::dynamic_level_t level, const int nominalPositionTick) const;
+
     muse::mpe::dynamic_level_t nominalDynamicLevel(const track_idx_t trackIdx, const int positionTick) const;
 
     void updateDynamicMap(const Dynamic* dynamic, const Segment* segment, const int segmentPositionTick);
@@ -97,12 +102,14 @@ private:
     void handleSpanners(const ID partId, const Score* score, const int segmentStartTick, const int segmentEndTick,
                         const int tickPositionOffset);
     void handleHairpin(const Hairpin* hairpin, const int tickPositionOffset);
+    void handleHairpinOnStaff(const Hairpin* hairpin, const int tickPositionOffset, const track_idx_t trackIdx, bool isOnlyThisStaff);
     void handleSegmentAnnotations(const ID partId, const Segment* segment, const int segmentPositionTick);
     void handleSegmentElements(const RepeatSegment* repeat, const Segment* segment, const int segmentPositionTick,
                                std::vector<const MeasureRepeat*>& foundMeasureRepeats);
     void handleMeasureRepeats(const std::vector<const MeasureRepeat*>& measureRepeats, const int tickPositionOffset);
 
-    void applyDynamic(const EngravingItem* dynamicItem, muse::mpe::dynamic_level_t dynamicLevel, const int positionTick);
+    void applyDynamic(const EngravingItem* dynamicItem, muse::mpe::dynamic_level_t dynamicLevel, const int positionTick,
+                      const staff_idx_t onlyStaffIdx = muse::nidx);
 
     bool shouldSkipTrack(const track_idx_t trackIdx) const;
     bool hasOnlyOneLyricsVerse(const RepeatSegment* repeat, const track_idx_t track) const;
@@ -116,6 +123,7 @@ private:
     TextArticulationsByTrack m_textArticulationsByTrack;
     SyllablesByTrack m_syllablesByTrack;
     PlayTechniquesMap m_playTechniquesMap;
+    std::map<int /*nominalPositionTick*/, bool> m_softPedalMap;
 
     std::unordered_map<const ChordRest*, int> m_currentVerseNumByChordRest;
     std::unordered_map<track_idx_t, std::set<int /*tick*/> > m_multiVerseLyricsPositionMap;

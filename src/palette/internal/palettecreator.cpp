@@ -1912,6 +1912,26 @@ PalettePtr PaletteCreator::newKeyboardPalette()
     pedal->setEndText(pedal->propertyDefault(Pid::END_TEXT).value<String>());
     sp->appendElement(pedal, QT_TRANSLATE_NOOP("palette", "Pedal (angled start hook)"));
 
+    pedal = makeElement<Pedal>(gpaletteScore);
+    pedal->setLineVisible(false);
+    pedal->setEndHookType(HookType::ROSETTE);
+    pedal->setSostenutoText();
+    pedal->setEndText(pedal->propertyDefault(Pid::END_TEXT).value<String>());
+    sp->appendElement(pedal, QT_TRANSLATE_NOOP("palette", "Sostenuto pedal (with asterisk)"));
+
+    pedal = makeElement<Pedal>(gpaletteScore);
+    pedal->setEndHookType(HookType::HOOK_90);
+    pedal->setSostenutoText();
+    pedal->setEndText(pedal->propertyDefault(Pid::END_TEXT).value<String>());
+    sp->appendElement(pedal, QT_TRANSLATE_NOOP("palette", "Sostenuto pedal (with line)"));
+
+    for (PlayingTechniqueType type : { PlayingTechniqueType::UnaCorda, PlayingTechniqueType::TreCorde }) {
+        auto softPedal = makeElement<PlayTechAnnotation>(gpaletteScore);
+        softPedal->setXmlText(type == PlayingTechniqueType::UnaCorda ? u"una corda" : u"tre corde");
+        softPedal->setTechniqueType(type);
+        sp->appendElement(softPedal, TConv::userName(type));
+    }
+
     std::array<QString, 3> names = { QT_TRANSLATE_NOOP("palette", "Chord bracket"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with left hand)"),
                                      QT_TRANSLATE_NOOP("palette", "Chord bracket (play with right hand)") };

@@ -26,6 +26,8 @@
 #include "dom/breath.h"
 #include "dom/chord.h"
 #include "dom/chordline.h"
+#include "dom/dynamic.h"
+#include "dom/hiddenlayers.h"
 #include "dom/score.h"
 #include "dom/segment.h"
 #include "dom/spanner.h"
@@ -35,8 +37,6 @@
 
 #include "playback/utils/arrangementutils.h"
 #include "playback/filters/spannerfilter.h"
-
-#include "playback/renderers/arpeggiorenderer.h"
 
 #include "internal/spannersmetaparser.h"
 #include "internal/symbolsmetaparser.h"
@@ -146,7 +146,10 @@ void ChordArticulationsParser::parseArticulationSymbols(const Chord* chord, cons
 void ChordArticulationsParser::parseAnnotations(const Chord* chord, const RenderingContext& ctx, mpe::ArticulationMap& result)
 {
     for (const EngravingItem* annotation : chord->segment()->annotations()) {
-        if (annotation->staffIdx() != chord->staffIdx()) {
+        // A dynamic for both staves is an accent on both
+        const bool isForAllStaves = annotation->isDynamic() && annotation->part() == chord->part()
+                                    && toDynamic(annotation)->voiceAssignment() == VoiceAssignment::ALL_VOICE_IN_INSTRUMENT;
+        if (annotation->staffIdx() != chord->staffIdx() && !isForAllStaves) {
             continue;
         }
 
@@ -175,7 +178,7 @@ void ChordArticulationsParser::parseTremolo(const Chord* chord, const RenderingC
 
 void ChordArticulationsParser::parseArpeggio(const Chord* chord, const RenderingContext& ctx, mpe::ArticulationMap& result)
 {
-    const Arpeggio* arpeggio = ArpeggioRenderer::arpeggioOf(chord);
+    const Arpeggio* arpeggio = hiddenlayers::arpeggioOf(chord);
     if (!arpeggio || arpeggio->isChordBracket()) {
         return;
     }

@@ -5387,8 +5387,7 @@ void MusicXmlParserDirection::pedal(const String& type, const int /* number */,
             p->setBeginText(m_score->style().styleSt(Sid::pedalText));
             p->setContinueText(m_score->style().styleSt(Sid::pedalContinueText));
             if (type == "sostenuto") {
-                p->setBeginText(u"<sym>keyboardPedalSost</sym>");
-                p->setContinueText(u"<sym>keyboardPedalParensLeft</sym><sym>keyboardPedalSost</sym><sym>keyboardPedalParensRight</sym>");
+                p->setSostenutoText();
             }
         } else {
             p->setBeginText(u"");

@@ -65,6 +65,7 @@ inline muse::mpe::dynamic_level_t dynamicLevelFromOrdinaryType(const DynamicType
 }
 
 inline const std::unordered_map<DynamicType, muse::mpe::dynamic_level_t> SINGLE_NOTE_DYNAMIC_LEVELS {
+    { DynamicType::FZ, muse::mpe::dynamicLevelFromType(muse::mpe::DynamicType::f) },
     { DynamicType::SF, muse::mpe::dynamicLevelFromType(muse::mpe::DynamicType::f) },
     { DynamicType::SFZ, muse::mpe::dynamicLevelFromType(muse::mpe::DynamicType::f) },
     { DynamicType::SFF, muse::mpe::dynamicLevelFromType(muse::mpe::DynamicType::ff) },
@@ -151,6 +152,8 @@ inline muse::mpe::ArticulationType articulationFromPlayTechType(const PlayingTec
     case PlayingTechniqueType::HandbellsLV: return muse::mpe::ArticulationType::Pedal;
     case PlayingTechniqueType::HandbellsDamp: return muse::mpe::ArticulationType::Standard;
     case PlayingTechniqueType::HandbellsR: return muse::mpe::ArticulationType::Ring;
+    case PlayingTechniqueType::UnaCorda: // these change the level, see PlaybackContext
+    case PlayingTechniqueType::TreCorde: return muse::mpe::ArticulationType::Standard;
     case PlayingTechniqueType::Undefined: return muse::mpe::ArticulationType::Undefined;
     }
 

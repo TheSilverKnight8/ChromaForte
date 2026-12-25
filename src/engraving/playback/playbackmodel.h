@@ -123,6 +123,9 @@ private:
     void updateEvents(const int tickFrom, const int tickTo, const track_idx_t trackFrom, const track_idx_t trackTo,
                       ChangedTrackIdSet* trackChanges = nullptr);
 
+    void applySostenutoPedals(const track_idx_t trackFrom, const track_idx_t trackTo);
+    bool isNearSostenutoPedal(const ScoreChanges& changes) const;
+
     void reloadMetronomeEvents();
 
     void processSegment(const int tickPositionOffset, const Segment* segment, const std::set<staff_idx_t>& staffIdxSet,

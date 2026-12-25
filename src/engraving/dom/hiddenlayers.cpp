@@ -743,6 +743,14 @@ void spanWholeStaff(Arpeggio* arpeggio)
     arpeggio->setSpan(int(last->track() - first->track()) + 1);
 }
 
+const Arpeggio* arpeggioOf(const Chord* chord)
+{
+    if (chord->arpeggio() || !enabled() || chord->isGrace()) {
+        return chord->arpeggio();
+    }
+    return chord->spanArpeggio() && chord->spanArpeggio()->isArpeggio() ? chord->spanArpeggio() : nullptr;
+}
+
 Chord* secondChordForTremolo(Chord* first)
 {
     Score* score = first->score();

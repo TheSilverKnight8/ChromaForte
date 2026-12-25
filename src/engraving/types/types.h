@@ -962,6 +962,9 @@ enum class PlayingTechniqueType : signed char {
     HandbellsDamp,
     HandbellsLV,
     HandbellsR,
+    // Piano
+    UnaCorda,
+    TreCorde,
 };
 
 enum class GradualTempoChangeType : signed char {
