@@ -45,6 +45,10 @@ public:
     virtual void setExportSampleRate(int rate) = 0;
     virtual const std::vector<int>& availableSampleRates() const = 0;
 
+    //! Chromaforte: with the performance, or the score as written. The export dialog asks for it each time.
+    virtual bool exportPerformance() const = 0;
+    virtual void setExportPerformance(bool on) = 0;
+
     virtual muse::audio::samples_t exportBufferSize() const = 0;
 
     virtual muse::audio::AudioSampleFormat exportWavSampleFormat() const = 0;

@@ -39,6 +39,9 @@ public:
     void setExportSampleRate(int rate) override;
     const std::vector<int>& availableSampleRates() const override;
 
+    bool exportPerformance() const override;
+    void setExportPerformance(bool on) override;
+
     muse::audio::samples_t exportBufferSize() const override;
 
     muse::audio::AudioSampleFormat exportWavSampleFormat() const override;
@@ -52,6 +55,7 @@ public:
     QString sampleFormatToString(muse::audio::AudioSampleFormat format) const override;
 
 private:
+    bool m_exportPerformance = false;
     std::optional<int> m_exportMp3BitrateOverride = std::nullopt;
 };
 }

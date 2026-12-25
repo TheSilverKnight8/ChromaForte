@@ -42,6 +42,32 @@ Row {
     spacing: 12
 
     ExportOptionItem {
+        id: performanceLabel
+        visible: root.model ? root.model.hasPerformance : false
+        text: qsTrc("project/export", "Version:")
+
+        StyledDropdown {
+            Layout.preferredWidth: 126
+
+            navigation.name: "PerformanceDropdown"
+            navigation.panel: root.navigationPanel
+            navigation.row: root.navigationOrderStart
+            navigation.accessible.name: performanceLabel.text + " " + currentText
+
+            model: [
+                { text: qsTrc("project/export", "As written"), value: false },
+                { text: qsTrc("project/export", "Performance"), value: true }
+            ]
+
+            currentIndex: root.model ? indexOfValue(root.model.exportPerformance) : -1
+
+            onActivated: function(index, value) {
+                root.model.exportPerformance = value
+            }
+        }
+    }
+
+    ExportOptionItem {
         id: sampleRateLabel
         visible: root.showSampleRateControl
         text: qsTrc("project/export", "Sample rate:")

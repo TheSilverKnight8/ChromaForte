@@ -28,6 +28,10 @@
 
 #include "global/containers.h"
 
+#include "engraving/dom/masterscore.h"
+#include "engraving/performance/performance.h"
+#include "notation/inotationelements.h"
+
 #include "log.h"
 
 using namespace muse;
@@ -112,6 +116,12 @@ Ret AbstractAudioWriter::doWriteAndWait(INotationPtr notation,
     m_isCompleted = false;
     m_writeRet = muse::Ret();
 
+    // The Performance tab plays the performance and the Score tab does not; here it is as it was asked for
+    engraving::Performance* performance = notation->elements()->msScore()->masterScore()->performance();
+    m_performedNotation = notation;
+    m_wasPerformanceActive = performance->isActive();
+    performance->setActive(configuration()->exportPerformance());
+
     playbackController()->setNotation(notation);
     playbackController()->setIsExportingAudio(true);
 
@@ -143,6 +153,7 @@ void AbstractAudioWriter::doWrite(const QString& path, const SoundTrackFormat& f
     const std::string processingOnlineSoundsMsg = trc("iex_audio", "Processing online sounds…");
 
     auto restoreState = [this]() {
+        restorePerformance();
         playbackController()->setIsExportingAudio(false);
         playbackController()->setNotation(globalContext()->currentNotation());
     };
@@ -195,6 +206,14 @@ void AbstractAudioWriter::doWrite(const QString& path, const SoundTrackFormat& f
 
         restoreState();
     });
+}
+
+void AbstractAudioWriter::restorePerformance()
+{
+    if (m_performedNotation) {
+        m_performedNotation->elements()->msScore()->masterScore()->performance()->setActive(m_wasPerformanceActive);
+        m_performedNotation = nullptr;
+    }
 }
 
 INotationWriter::UnitType AbstractAudioWriter::unitTypeFromOptions(const Options& options) const

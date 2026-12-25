@@ -80,6 +80,16 @@ const std::vector<int>& AudioExportConfiguration::availableSampleRates() const
     return rates;
 }
 
+bool AudioExportConfiguration::exportPerformance() const
+{
+    return m_exportPerformance;
+}
+
+void AudioExportConfiguration::setExportPerformance(bool on)
+{
+    m_exportPerformance = on;
+}
+
 samples_t AudioExportConfiguration::exportBufferSize() const
 {
     return 4096;

@@ -31,6 +31,9 @@
 #include "app_config.h"
 
 #include "async/async.h"
+#include "engraving/dom/masterscore.h"
+#include "engraving/performance/performance.h"
+
 #include "translation.h"
 #include "log.h"
 
@@ -43,12 +46,21 @@ using UnitType = INotationWriter::UnitType;
 
 static const UnitType DEFAULT_EXPORT_UNITTYPE = UnitType::PER_PART;
 
+static const mu::engraving::Performance* currentPerformance(const mu::notation::IMasterNotationPtr& master)
+{
+    return master && master->masterScore() ? master->masterScore()->performance() : nullptr;
+}
+
 ExportDialogModel::ExportDialogModel(QObject* parent)
     : QAbstractListModel(parent), muse::Contextable(muse::iocCtxForQmlObject(this))
     , m_selectionModel(new QItemSelectionModel(this))
     , m_selectedUnitType(DEFAULT_EXPORT_UNITTYPE)
 {
     connect(m_selectionModel, &QItemSelectionModel::selectionChanged, this, &ExportDialogModel::selectionChanged);
+
+    // At first, what the open tab plays
+    const mu::engraving::Performance* performance = currentPerformance(context()->currentMasterNotation());
+    audioExportConfiguration()->setExportPerformance(hasPerformance() && performance->isActive());
 
     ExportTypeList musicXmlTypes {
         ExportType::makeWithSuffixes({ "mxl" },
@@ -685,6 +697,27 @@ void ExportDialogModel::setFFmpegDir(const QString& dir)
 #else
     Q_UNUSED(dir);
 #endif
+}
+
+bool ExportDialogModel::hasPerformance() const
+{
+    const mu::engraving::Performance* performance = currentPerformance(context()->currentMasterNotation());
+    return performance && !performance->isEmpty();
+}
+
+bool ExportDialogModel::exportPerformance() const
+{
+    return audioExportConfiguration()->exportPerformance();
+}
+
+void ExportDialogModel::setExportPerformance(bool on)
+{
+    if (on == exportPerformance()) {
+        return;
+    }
+
+    audioExportConfiguration()->setExportPerformance(on);
+    emit exportPerformanceChanged();
 }
 
 QList<int> ExportDialogModel::availableSampleRates() const
