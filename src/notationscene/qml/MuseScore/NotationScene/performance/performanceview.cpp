@@ -41,35 +41,17 @@ using namespace mu::engraving;
 using namespace muse;
 using namespace muse::ui;
 
-static constexpr double KEYS_WIDTH = 72.0;
-static constexpr double RULER_HEIGHT = 24.0;
 static constexpr double TEMPO_HEIGHT = 104.0;
 static constexpr double LOUDNESS_HEIGHT = 92.0;
 static constexpr double MIN_NOTES_HEIGHT = 80.0;
 static constexpr double MIN_ROW_HEIGHT = 5.0;
-static constexpr double MAX_ROW_HEIGHT = 16.0;
 static constexpr double LANE_PADDING = 10.0;
-static constexpr double RIGHT_MARGIN = 40.0;
-static constexpr double MIN_SCALE = 8.0 / Constants::DIVISION; // pixels in a tick
-static constexpr double MAX_SCALE = 800.0 / Constants::DIVISION;
 static constexpr double DRAG_DISTANCE = 3.0;
 static constexpr double GRAB_DISTANCE = 6.0;
 static constexpr double END_WIDTH = 9.0; // the part of a bar that changes its length
 static constexpr double POINT_RADIUS = 4.5;
 static constexpr int MIN_LOUDNESS = 1;
 static constexpr int MAX_LOUDNESS = 127;
-
-static bool isBlackKey(int pitch)
-{
-    static constexpr bool IS_BLACK[12] { false, true, false, true, false, false, true, false, true, false, true, false };
-    return IS_BLACK[((pitch % 12) + 12) % 12];
-}
-
-static QColor withOpacity(QColor color, double opacity)
-{
-    color.setAlphaF(opacity);
-    return color;
-}
 
 static double rounded(double value, int decimals)
 {
@@ -78,7 +60,7 @@ static double rounded(double value, int decimals)
 }
 
 PerformanceView::PerformanceView(QQuickItem* parent)
-    : muse::uicomponents::QuickPaintedView(parent), muse::Contextable(muse::iocCtxForQmlObject(this))
+    : RollView(MIN_ROW_HEIGHT, parent)
 {
     setAcceptedMouseButtons(Qt::LeftButton);
     setAcceptHoverEvents(true);
@@ -99,12 +81,7 @@ void PerformanceView::load()
         onNotationChanged();
     });
 
-    uiConfiguration()->currentThemeChanged().onNotify(this, [this]() {
-        update();
-    });
-    uiConfiguration()->fontChanged().onNotify(this, [this]() {
-        update();
-    });
+    updateOnUiChanges(this);
 
     playbackController()->currentPlaybackPositionChanged().onReceive(this, [this](audio::secs_t secs, midi::tick_t) {
         if (!m_isActive || m_isRefreshScheduled || !score()) {
@@ -119,10 +96,7 @@ void PerformanceView::load()
         const bool hasMoved = std::abs(tick - m_playbackTick) > 1;
         m_playbackTick = tick;
         if (hasMoved && m_drag.type == DragType::None) {
-            const double x = xOf(m_playbackTick);
-            if (x < KEYS_WIDTH || x > width() - RIGHT_MARGIN) {
-                setLeft(m_playbackTick - visibleTicks() * 0.05); // turn the page
-            }
+            turnPage(m_playbackTick);
         }
         update();
     });
@@ -167,14 +141,7 @@ void PerformanceView::itemChange(ItemChange change, const ItemChangeData& value)
     if (change == ItemVisibleHasChanged) {
         onNotationChanged();
     }
-    QuickPaintedView::itemChange(change, value);
-}
-
-void PerformanceView::geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry)
-{
-    QuickPaintedView::geometryChange(newGeometry, oldGeometry);
-    setLeft(m_left);
-    setTop(m_top);
+    RollView::itemChange(change, value);
 }
 
 //! The performance is played while its tab is open
@@ -336,10 +303,7 @@ void PerformanceView::refreshNow()
     }
 
     if (!m_items.empty()) {
-        // At least two octaves, and some room above and below
-        const int missing = std::max(0, 24 - (highest - lowest));
-        m_lowestPitch = std::max(0, lowest - 2 - missing / 2);
-        m_highestPitch = std::min(127, highest + 2 + (missing + 1) / 2);
+        setPitches(lowest, highest);
     }
 
     for (auto it = m_selected.begin(); it != m_selected.end();) {
@@ -716,35 +680,24 @@ PerformanceView::Areas PerformanceView::areas() const
     return a;
 }
 
-double PerformanceView::xOf(double tick) const
-{
-    return KEYS_WIDTH + (tick - m_left) * m_scale;
-}
-
-double PerformanceView::tickOf(double x) const
-{
-    return m_left + (x - KEYS_WIDTH) / m_scale;
-}
-
 double PerformanceView::totalTicks() const
 {
     const PerformanceTimeline* time = timeline();
     return time ? time->ticks() : 0.0;
 }
 
-double PerformanceView::visibleTicks() const
+QRectF PerformanceView::notesArea() const
 {
-    return std::max(width() - KEYS_WIDTH - RIGHT_MARGIN, 1.0) / m_scale;
+    return areas().notes;
 }
 
-double PerformanceView::rowHeight() const
+std::vector<RollView::Bar> PerformanceView::bars() const
 {
-    return std::clamp(areas().notes.height() / (m_highestPitch - m_lowestPitch + 1), MIN_ROW_HEIGHT, MAX_ROW_HEIGHT);
-}
-
-double PerformanceView::yOfPitch(int pitch) const
-{
-    return areas().notes.top() - m_top + (m_highestPitch - pitch) * rowHeight();
+    std::vector<Bar> result;
+    for (const PerformanceTimeline::Bar& bar : timeline()->bars()) {
+        result.push_back({ double(bar.utick), double(bar.ticks), bar.measure, bar.pass });
+    }
+    return result;
 }
 
 double PerformanceView::yOfTempo(double tempo) const
@@ -764,74 +717,6 @@ double PerformanceView::yOfLoudness(int loudness) const
 {
     const QRectF area = areas().loudness.adjusted(0.0, LANE_PADDING, 0.0, -LANE_PADDING);
     return area.bottom() - double(loudness) / MAX_LOUDNESS * area.height();
-}
-
-void PerformanceView::setLeft(double tick)
-{
-    m_left = std::clamp(tick, 0.0, std::max(totalTicks() - visibleTicks(), 0.0));
-    emit scrollChanged();
-    update();
-}
-
-void PerformanceView::setTop(double top)
-{
-    const double all = (m_highestPitch - m_lowestPitch + 1) * rowHeight();
-    m_top = std::clamp(top, 0.0, std::max(all - areas().notes.height(), 0.0));
-    emit scrollChanged();
-    update();
-}
-
-void PerformanceView::setScale(double scale, double x)
-{
-    x = std::max(x, KEYS_WIDTH);
-    const double tick = tickOf(x);
-    m_scale = std::clamp(scale, MIN_SCALE, MAX_SCALE);
-    setLeft(tick - (x - KEYS_WIDTH) / m_scale);
-}
-
-void PerformanceView::showTick(double from, double to)
-{
-    const double visible = visibleTicks();
-    if (from < m_left || std::min(to, from + visible) > m_left + visible) {
-        setLeft(from - visible * 0.2);
-    }
-}
-
-qreal PerformanceView::startHorizontalScrollPosition() const
-{
-    const double total = totalTicks();
-    return total > 0.0 ? m_left / total : 0.0;
-}
-
-qreal PerformanceView::horizontalScrollbarSize() const
-{
-    const double total = totalTicks();
-    return total > 0.0 ? std::min(visibleTicks() / total, 1.0) : 1.0;
-}
-
-qreal PerformanceView::startVerticalScrollPosition() const
-{
-    return m_top / ((m_highestPitch - m_lowestPitch + 1) * rowHeight());
-}
-
-qreal PerformanceView::verticalScrollbarSize() const
-{
-    return std::min(areas().notes.height() / ((m_highestPitch - m_lowestPitch + 1) * rowHeight()), 1.0);
-}
-
-void PerformanceView::scrollHorizontal(qreal position)
-{
-    setLeft(position * totalTicks());
-}
-
-void PerformanceView::scrollVertical(qreal position)
-{
-    setTop(position * (m_highestPitch - m_lowestPitch + 1) * rowHeight());
-}
-
-void PerformanceView::pinchToZoom(qreal factor, const QPointF& pos)
-{
-    setScale(m_scale * factor, pos.x());
 }
 
 const PerformanceView::Item* PerformanceView::itemOf(const NoteSounding& sounding) const
@@ -937,27 +822,6 @@ int PerformanceView::magnet(double tick) const
 //---------------------------------------------------------
 //   Mouse and keyboard
 //---------------------------------------------------------
-
-void PerformanceView::wheelEvent(QWheelEvent* event)
-{
-    QPointF delta = event->pixelDelta();
-    if (delta.isNull()) {
-        delta = QPointF(event->angleDelta()) * 0.5;
-    }
-
-    if (event->modifiers() & Qt::ControlModifier) {
-        setScale(m_scale * std::pow(1.005, delta.x() + delta.y()), event->position().x());
-        return;
-    }
-
-    // Up and down goes through the piece too when there are no more notes above and below
-    const bool hasMoreNotes = verticalScrollbarSize() < 1.0;
-    if ((event->modifiers() & Qt::ShiftModifier) || !hasMoreNotes) {
-        delta = QPointF(delta.x() + delta.y(), 0.0);
-    }
-    setLeft(m_left - delta.x() / m_scale);
-    setTop(m_top - delta.y());
-}
 
 void PerformanceView::mousePressEvent(QMouseEvent* event)
 {
@@ -1240,16 +1104,13 @@ void PerformanceView::paint(QPainter* painter)
         return;
     }
 
-    painter->setRenderHint(QPainter::Antialiasing);
-    QFont font(QString::fromStdString(uiConfiguration()->fontFamily()));
-    font.setPixelSize(uiConfiguration()->fontSize(FontSizeType::BODY));
-    painter->setFont(font);
+    preparePainter(painter);
 
     const Areas a = areas();
     paintNotes(painter, a);
     paintTempo(painter, a);
     paintLoudness(painter, a);
-    paintRuler(painter, a);
+    paintRuler(painter, a.ruler);
 
     const QColor line = theme.values[STROKE_COLOR].value<QColor>();
     painter->setPen(line);
@@ -1258,12 +1119,7 @@ void PerformanceView::paint(QPainter* painter)
     }
 
     // Where the piece is being played
-    const double x = xOf(m_playbackTick);
-    if (x >= KEYS_WIDTH && x <= width()) {
-        const QColor color = theme.values[ACCENT_COLOR].value<QColor>();
-        painter->setPen(QPen(withOpacity(color, 0.7), 2.0));
-        painter->drawLine(QPointF(x, a.ruler.top()), QPointF(x, a.loudness.bottom()));
-    }
+    paintPosition(painter, m_playbackTick, a.ruler.top(), a.loudness.bottom());
 
     if (m_drag.type == DragType::Select && m_drag.isMoved) {
         const QColor color = theme.values[ACCENT_COLOR].value<QColor>();
@@ -1272,70 +1128,6 @@ void PerformanceView::paint(QPainter* painter)
         painter->drawRect(QRectF(m_drag.from, m_drag.to).normalized());
     }
     paintDragText(painter);
-}
-
-void PerformanceView::paintGrid(QPainter* painter, const QRectF& area) const
-{
-    const QColor line = uiConfiguration()->currentTheme().values[STROKE_COLOR].value<QColor>();
-    for (const PerformanceTimeline::Bar& bar : timeline()->bars()) {
-        const double left = xOf(bar.utick);
-        const double right = xOf(bar.utick + bar.ticks);
-        if (right < KEYS_WIDTH || left > width()) {
-            continue;
-        }
-        const Fraction timeSig = bar.measure->timesig();
-        const int beat = std::max(Fraction(1, std::max(timeSig.denominator(), 1)).ticks(), 1);
-        painter->setPen(QPen(withOpacity(line, 0.45), 1.0));
-        if (beat * m_scale >= 12.0) {
-            for (int tick = beat; tick < bar.ticks; tick += beat) {
-                const double x = xOf(bar.utick + tick);
-                if (x > KEYS_WIDTH) {
-                    painter->drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
-                }
-            }
-        }
-        painter->setPen(QPen(line, 1.5));
-        for (const double x : { left, right }) {
-            if (x >= KEYS_WIDTH) {
-                painter->drawLine(QPointF(x, area.top()), QPointF(x, area.bottom()));
-            }
-        }
-    }
-}
-
-void PerformanceView::paintRuler(QPainter* painter, const Areas& a) const
-{
-    const ThemeInfo& theme = uiConfiguration()->currentTheme();
-    painter->fillRect(a.ruler, theme.values[BUTTON_COLOR].value<QColor>());
-    painter->save();
-    painter->setClipRect(a.ruler.adjusted(KEYS_WIDTH, 0.0, 0.0, 0.0));
-    const QColor line = theme.values[STROKE_COLOR].value<QColor>();
-    const QColor text = theme.values[FONT_PRIMARY_COLOR].value<QColor>();
-    const QFontMetricsF metrics(painter->font());
-    double free = -1.0;
-    for (const PerformanceTimeline::Bar& bar : timeline()->bars()) {
-        const double x = xOf(bar.utick);
-        const double right = xOf(bar.utick + bar.ticks);
-        if (right < KEYS_WIDTH || x > width()) {
-            continue;
-        }
-        painter->setPen(QPen(line, 1.5));
-        painter->drawLine(QPointF(x, a.ruler.top()), QPointF(x, a.ruler.bottom()));
-
-        QString label = QString::number(bar.measure->no() + 1);
-        if (bar.pass > 1) {
-            //: A measure that is played again: its number, and how many times it has been played by then
-            label = qtrc("performance", "%1 (time %2)").arg(label).arg(bar.pass);
-        }
-        const double at = std::max(x, KEYS_WIDTH) + 6.0;
-        const double labelWidth = metrics.horizontalAdvance(label);
-        if (at > free && (x >= KEYS_WIDTH || at + labelWidth < right)) {
-            painter->setPen(text);
-            painter->drawText(QRectF(at, a.ruler.top(), labelWidth + 4.0, a.ruler.height()), Qt::AlignVCenter | Qt::AlignLeft, label);
-            free = at + labelWidth + 10.0;
-        }
-    }
-    painter->restore();
 }
 
 void PerformanceView::paintTempo(QPainter* painter, const Areas& a) const
@@ -1393,22 +1185,13 @@ void PerformanceView::paintTempo(QPainter* painter, const Areas& a) const
 void PerformanceView::paintNotes(QPainter* painter, const Areas& a) const
 {
     const ThemeInfo& theme = uiConfiguration()->currentTheme();
-    const QColor line = theme.values[STROKE_COLOR].value<QColor>();
     const QColor ink = theme.values[FONT_PRIMARY_COLOR].value<QColor>();
     const QColor accent = theme.values[ACCENT_COLOR].value<QColor>();
     const double row = rowHeight();
 
     painter->save();
     painter->setClipRect(a.notes);
-    painter->setRenderHint(QPainter::Antialiasing, false);
-    for (int pitch = m_lowestPitch; pitch <= m_highestPitch; ++pitch) {
-        const QRectF rect(0.0, yOfPitch(pitch), width(), row);
-        if (isBlackKey(pitch)) {
-            painter->fillRect(rect, withOpacity(line, 0.18));
-        }
-    }
-    paintGrid(painter, a.notes);
-
+    paintRows(painter);
     painter->setRenderHint(QPainter::Antialiasing, true);
     const double barHeight = std::max(row - 1.0, 3.0);
     const bool isDragging = m_drag.isMoved && (m_drag.type == DragType::Start || m_drag.type == DragType::Length);
@@ -1452,30 +1235,8 @@ void PerformanceView::paintNotes(QPainter* painter, const Areas& a) const
         }
     }
 
-    // The keys
-    painter->setRenderHint(QPainter::Antialiasing, false);
-    painter->fillRect(QRectF(0.0, a.notes.top(), KEYS_WIDTH, a.notes.height()), Qt::white);
-    const QColor blackKey = ink.lightness() < 128 ? ink : QColor(Qt::black);
-    QFont font = painter->font();
-    font.setPixelSize(9);
-    painter->setFont(font);
-    for (int pitch = m_lowestPitch; pitch <= m_highestPitch; ++pitch) {
-        const double y = yOfPitch(pitch);
-        if (isBlackKey(pitch)) {
-            painter->fillRect(QRectF(0.0, y, KEYS_WIDTH * 0.6, row), blackKey);
-        } else if (pitch % 12 == 0 || pitch % 12 == 5) { // below C and F there is no black key
-            painter->setPen(line);
-            painter->drawLine(QPointF(0.0, y + row), QPointF(KEYS_WIDTH, y + row));
-        }
-        if (pitch % 12 == 0) {
-            painter->setPen(Qt::black);
-            painter->drawText(QRectF(0.0, y + row / 2.0 - 7.0, KEYS_WIDTH - 5.0, 14.0), Qt::AlignRight | Qt::AlignVCenter,
-                              QString("C%1").arg(pitch / 12 - 1));
-        }
-    }
-    painter->setPen(line);
-    painter->drawLine(QPointF(KEYS_WIDTH, a.notes.top()), QPointF(KEYS_WIDTH, a.notes.bottom()));
     painter->restore();
+    paintKeys(painter);
 }
 
 void PerformanceView::paintLoudness(QPainter* painter, const Areas& a) const

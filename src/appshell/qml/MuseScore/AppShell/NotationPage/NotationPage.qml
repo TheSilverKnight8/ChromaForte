@@ -480,6 +480,36 @@ DockPage {
         },
 
         DockPanel {
+            id: pianoRollPanel
+
+            objectName: root.pageModel.pianoRollPanelName()
+            title: qsTrc("appshell", "Piano roll")
+
+            height: 300
+            minimumHeight: 220 //! NOTE: with the layout of an older version it opens at this height
+            maximumHeight: root.horizontalPanelMaxHeight
+
+            minimumWidth: root.panelMinDimension
+            maximumWidth: root.panelMaxDimension
+
+            groupName: root.horizontalPanelsGroup
+
+            //! NOTE: hidden by default
+            visible: false
+
+            location: Location.Bottom
+
+            dropDestinations: root.horizontalPanelDropDestinations
+
+            navigationSection: root.navigationPanelSec(pianoRollPanel.location)
+
+            PianoRollPanel {
+                navigationSection: pianoRollPanel.navigationSection
+                contentNavigationPanelOrderStart: pianoRollPanel.contentNavigationPanelOrderStart
+            }
+        },
+
+        DockPanel {
             id: timelinePanel
 
             objectName: root.pageModel.timelinePanelName()

@@ -23,7 +23,7 @@
 #include <optional>
 #include <unordered_set>
 
-#include "uicomponents/qml/Muse/UiComponents/quickpaintedview.h"
+#include "pianoroll/rollview.h"
 
 #include "async/asyncable.h"
 #include "modularity/ioc.h"
@@ -34,20 +34,14 @@
 #include "global/types/translatablestring.h"
 #include "notation/imasternotation.h"
 #include "playback/iplaybackcontroller.h"
-#include "ui/iuiconfiguration.h"
 
 namespace mu::notation {
 //! Chromaforte: the lower half of the Performance tab (SPEC 5), from top to bottom: the bar numbers, the tempo curve,
 //! a bar for each note, and the loudness of each note. It shows the piece in the order it is played.
-class PerformanceView : public muse::uicomponents::QuickPaintedView, public muse::Contextable, public muse::async::Asyncable
+class PerformanceView : public RollView, public muse::async::Asyncable
 {
     Q_OBJECT
     QML_ELEMENT;
-
-    Q_PROPERTY(qreal startHorizontalScrollPosition READ startHorizontalScrollPosition NOTIFY scrollChanged)
-    Q_PROPERTY(qreal horizontalScrollbarSize READ horizontalScrollbarSize NOTIFY scrollChanged)
-    Q_PROPERTY(qreal startVerticalScrollPosition READ startVerticalScrollPosition NOTIFY scrollChanged)
-    Q_PROPERTY(qreal verticalScrollbarSize READ verticalScrollbarSize NOTIFY scrollChanged)
 
     // What is selected. A value is mixed when the selected notes do not agree.
     Q_PROPERTY(bool hasNotes READ hasNotes NOTIFY valuesChanged)
@@ -61,7 +55,6 @@ class PerformanceView : public muse::uicomponents::QuickPaintedView, public muse
     Q_PROPERTY(bool isLoudnessMixed READ isLoudnessMixed NOTIFY valuesChanged)
     Q_PROPERTY(double tempo READ tempo NOTIFY valuesChanged) // percent
 
-    muse::GlobalInject<muse::ui::IUiConfiguration> uiConfiguration;
     muse::ContextInject<context::IGlobalContext> globalContext = { this };
     muse::ContextInject<playback::IPlaybackController> playbackController = { this };
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };
@@ -72,20 +65,11 @@ public:
 
     Q_INVOKABLE void load();
 
-    Q_INVOKABLE void scrollHorizontal(qreal position);
-    Q_INVOKABLE void scrollVertical(qreal position);
-    Q_INVOKABLE void pinchToZoom(qreal factor, const QPointF& pos);
-
     Q_INVOKABLE void setStart(double milliseconds);
     Q_INVOKABLE void setLength(double percent);
     Q_INVOKABLE void setLoudness(int change);
     Q_INVOKABLE void setTempo(double percent);
     Q_INVOKABLE void setAsWritten();
-
-    qreal startHorizontalScrollPosition() const;
-    qreal horizontalScrollbarSize() const;
-    qreal startVerticalScrollPosition() const;
-    qreal verticalScrollbarSize() const;
 
     bool hasNotes() const { return !m_selected.empty(); }
     bool hasTempoPoint() const { return m_tempoTick.has_value(); }
@@ -101,7 +85,6 @@ public:
     void paint(QPainter* painter) override;
 
 signals:
-    void scrollChanged();
     void valuesChanged();
     void activeFocusRequested();
 
@@ -157,10 +140,8 @@ private:
     };
 
     void itemChange(ItemChange change, const ItemChangeData& value) override;
-    void geometryChange(const QRectF& newGeometry, const QRectF& oldGeometry) override;
     bool event(QEvent* event) override;
     void keyPressEvent(QKeyEvent* event) override;
-    void wheelEvent(QWheelEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -196,19 +177,12 @@ private:
 
     // Places in the view
     Areas areas() const;
-    double xOf(double tick) const;
-    double tickOf(double x) const;
-    double totalTicks() const;
-    double visibleTicks() const;
-    double rowHeight() const;
-    double yOfPitch(int pitch) const; // the top of its row
+    double totalTicks() const override;
+    QRectF notesArea() const override;
+    std::vector<Bar> bars() const override;
     double yOfTempo(double tempo) const;
     double tempoOf(double y) const;
     double yOfLoudness(int loudness) const;
-    void setLeft(double tick);
-    void setScale(double scale, double x);
-    void setTop(double top);
-    void showTick(double from, double to);
 
     const Item* itemAt(const QPointF& pos, bool* isEnd = nullptr) const;
     const Item* itemOf(const engraving::NoteSounding& sounding) const;
@@ -220,11 +194,9 @@ private:
     void updateCursor(const QPointF& pos);
     void updateRubberBand();
 
-    void paintRuler(QPainter* painter, const Areas& a) const;
     void paintTempo(QPainter* painter, const Areas& a) const;
     void paintNotes(QPainter* painter, const Areas& a) const;
     void paintLoudness(QPainter* painter, const Areas& a) const;
-    void paintGrid(QPainter* painter, const QRectF& area) const;
     void paintDragText(QPainter* painter) const;
 
     bool m_isLoaded = false;
@@ -242,11 +214,6 @@ private:
     Values m_values;
     Drag m_drag;
 
-    double m_scale = 0.125; // pixels in a tick
-    double m_left = 0.0; // tick
-    double m_top = 0.0; // pixels
-    int m_lowestPitch = 48;
-    int m_highestPitch = 84;
     double m_playbackTime = 0.0; // seconds, as it was last heard of or asked for
     int m_playbackTick = 0;
 };
