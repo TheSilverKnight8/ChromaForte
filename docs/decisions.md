@@ -50,6 +50,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 7: the piano roll when the app starts for the first time | Closed. It opens from the View menu, and the app remembers whether it was open. |
 | Stage 7 | Approved: "Merge Stage 7". |
 | Stage 8 | "Start Stage 8." |
+| Stage 8: what Caleb noticed while using the app | Nothing to change so far. |
+| Stage 8: what was left open in earlier stages | The four silent marks and the two tuplet problems (see Known limits). Not the Windows version for now. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
