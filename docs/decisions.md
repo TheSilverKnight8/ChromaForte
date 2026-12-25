@@ -58,6 +58,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 8: faults found in ornaments that already played | Fix both. On short notes an ornament gets quicker, so that it fits. The trills that should hold their first note hold it, at the right pitch. |
 | Stage 8: the number of a tuplet when its notes overlap | One for each side, above and below. Never two on the same side. |
 | Stage 8: typing a note of another length in the middle of a tuplet | It goes in alongside, as everywhere else. |
+| Stage 8 | Approved: "Merge Stage 8". |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
