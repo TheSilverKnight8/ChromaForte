@@ -11,8 +11,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
 4. **Written markings** (SPEC 3.5). **(done, merged)**
 5. **Sound** (SPEC 4). **(done, merged)**
-6. **Performance editor** (SPEC 5). **(in progress)**
-7. **Piano roll** (SPEC 6).
+6. **Performance editor** (SPEC 5). **(done, merged)**
+7. **Piano roll** (SPEC 6). **(done, merged)**
 8. **Tuning** from Caleb's use.
 
 ## Caleb's answers
@@ -45,6 +45,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 6: where the performance is heard | Only in the Performance tab. The Score tab plays the score as written. Audio export asks which of the two to export. |
 | Stage 6: repeated sections | Shown in the order they are played, so each time can be shaped separately. |
 | Stage 6: performances in one score | One, saved in the same file. |
+| Stage 6 | Approved: "Merge Stage 6 and start Stage 7." |
+| Stage 7: what can be changed in the piano roll | "nothing; the roll is just for visualization". This takes the place of SPEC 6, where a note's pitch and written length could be changed there. |
+| Stage 7: the piano roll when the app starts for the first time | Closed. It opens from the View menu, and the app remembers whether it was open. |
+| Stage 7 | Approved: "Merge Stage 7". |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -113,7 +117,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -353,6 +357,23 @@ The random marking test found these with hidden layers on. It adds, moves and de
 | Item | Choice | Why |
 | --- | --- | --- |
 | MuseScore's own tempo curves | Not used. Chromaforte stays on MuseScore 4.7.8. | They are in MuseScore's next version, which is not released, and they are drawn on the score itself. |
+
+## Claude Code's calls in Stage 7 (revisable)
+
+| Item | Choice |
+| --- | --- |
+| Where it is | A panel below the sheet music in the Score tab: View > Piano roll. Like the other panels it can be made higher, moved or closed. It has no key of its own; one can be set in Preferences > Shortcuts. |
+| What it shows | The notes as they are written, each measure once, like the sheet music. Changes from the Performance tab do not show here. |
+| Tied notes | One bar for the whole sound. |
+| Grace notes | Short bars where they are played: on the beat of the note they belong to, or at its end when they are written after it. |
+| Ornaments and arpeggios | The written note, as one bar. |
+| Notes under an octave line | At the pitch that sounds. |
+| Two notes on the same key | The shorter one is drawn over the longer one, with a small gap before and after it. |
+| Colors | One color for both staves. Notes selected in the sheet music are red. |
+| Following | It goes along with the playback position, and with the selected notes while nothing is playing. |
+| Clicking in it | Does nothing. Scrolling and zooming work as in the Performance tab. |
+| Height | It shows only the range of the piece, and a little more, so that most pieces fit without scrolling up and down. |
+| A pickup measure | It has no number, as in the sheet music. The Performance tab showed the number 1 twice there; that is fixed too. |
 
 ## Known limits
 
