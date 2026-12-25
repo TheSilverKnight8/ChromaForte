@@ -13,7 +13,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 5. **Sound** (SPEC 4). **(done, merged)**
 6. **Performance editor** (SPEC 5). **(done, merged)**
 7. **Piano roll** (SPEC 6). **(done, merged)**
-8. **Tuning** from Caleb's use.
+8. **Tuning** from Caleb's use. **(in progress)**
 
 ## Caleb's answers
 
@@ -49,6 +49,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 7: what can be changed in the piano roll | "nothing; the roll is just for visualization". This takes the place of SPEC 6, where a note's pitch and written length could be changed there. |
 | Stage 7: the piano roll when the app starts for the first time | Closed. It opens from the View menu, and the app remembers whether it was open. |
 | Stage 7 | Approved: "Merge Stage 7". |
+| Stage 8 | "Start Stage 8." |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
