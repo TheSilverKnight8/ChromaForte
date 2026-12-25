@@ -77,6 +77,16 @@ public:
     void rebaseStartAnchor(AnchorRebaseDirection direction);
     void rebaseEndAnchor(AnchorRebaseDirection direction);
 
+    //! The highest and lowest chords of the arpeggio. With hidden layers these are not always the first and last tracks.
+    Chord* topChord() const;
+    Chord* bottomChord() const;
+    //! All chords of the arpeggio from top to bottom
+    std::vector<Chord*> chords() const;
+    //! Undoable. Used with hidden layers only, where any chords that start together can be one arpeggio
+    void setChords(const std::vector<Chord*>& chords);
+    //! When the arpeggio is added or removed: its other chords know it, or let go of it
+    void markChords(bool isAdded);
+
     double userLen1() const { return m_userLen1; }
     double userLen2() const { return m_userLen2; }
     void setUserLen1(double v) { m_userLen1 = v; }
@@ -119,6 +129,8 @@ protected:
     Arpeggio(Chord* parent, ElementType type = ElementType::ARPEGGIO);
 
 private:
+    void rebaseAnchor(Grip grip, AnchorRebaseDirection direction);
+
     void spatiumChanged(double /*oldValue*/, double /*newValue*/) override;
     std::vector<LineF> dragAnchorLines() const override;
     std::vector<LineF> gripAnchorLines(Grip) const override;

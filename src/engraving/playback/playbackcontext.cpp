@@ -24,6 +24,7 @@
 
 #include "dom/dynamic.h"
 #include "dom/hairpin.h"
+#include "dom/hiddenlayers.h"
 #include "dom/measure.h"
 #include "dom/part.h"
 #include "dom/playtechannotation.h"
@@ -142,6 +143,18 @@ static dynamic_level_t findNominalEndDynamicLevel(const Hairpin* hairpin)
 }
 
 dynamic_level_t PlaybackContext::appliableDynamicLevel(const track_idx_t trackIdx, const int nominalPositionTick) const
+{
+    return withSoftPedal(writtenDynamicLevel(trackIdx, nominalPositionTick), nominalPositionTick);
+}
+
+dynamic_level_t PlaybackContext::withSoftPedal(dynamic_level_t level, const int nominalPositionTick) const
+{
+    auto it = muse::findLessOrEqual(m_softPedalMap, nominalPositionTick);
+    const bool isDown = it != m_softPedalMap.end() && it->second;
+    return isDown ? std::max<dynamic_level_t>(level - mpe::DYNAMIC_LEVEL_STEP, mpe::MIN_DYNAMIC_LEVEL) : level;
+}
+
+dynamic_level_t PlaybackContext::writtenDynamicLevel(const track_idx_t trackIdx, const int nominalPositionTick) const
 {
     auto dynamicsIt = m_dynamicsByTrack.find(trackIdx);
     if (dynamicsIt == m_dynamicsByTrack.end()) {
@@ -297,7 +310,10 @@ DynamicLevelLayers PlaybackContext::dynamicLevelLayers(const Score* score) const
     for (const auto& dynamics : m_dynamicsByTrack) {
         DynamicLevelMap dynamicLevelMap;
         for (const auto& dynamic : dynamics.second) {
-            dynamicLevelMap.emplace(timestampFromTicks(score, dynamic.first), dynamic.second.level);
+            dynamicLevelMap.emplace(timestampFromTicks(score, dynamic.first), withSoftPedal(dynamic.second.level, dynamic.first));
+        }
+        for (const auto& softPedal : m_softPedalMap) {
+            dynamicLevelMap.emplace(timestampFromTicks(score, softPedal.first), appliableDynamicLevel(dynamics.first, softPedal.first));
         }
 
         result.emplace(static_cast<layer_idx_t>(dynamics.first), std::move(dynamicLevelMap));
@@ -353,6 +369,7 @@ void PlaybackContext::clear()
     m_usedVoices.clear();
     m_dynamicsByTrack.clear();
     m_playTechniquesMap.clear();
+    m_softPedalMap.clear();
     m_soundPresetsByTrack.clear();
     m_textArticulationsByTrack.clear();
     m_syllablesByTrack.clear();
@@ -395,13 +412,20 @@ void PlaybackContext::updateDynamicMap(const Dynamic* dynamic, const Segment* se
     }
 
     if (isSingleNoteDynamicType(type)) {
-        mpe::dynamic_level_t prevDynamicLevel = appliableDynamicLevel(dynamic->track(), segmentPositionTick);
+        // After it, every staff goes on with its own level
+        std::map<staff_idx_t, mpe::dynamic_level_t> prevDynamicLevels;
+        for (track_idx_t trackIdx = m_partStartTrack; trackIdx < m_partEndTrack; trackIdx += VOICES) {
+            const bool isOwnStaff = track2staff(trackIdx) == dynamic->staffIdx();
+            prevDynamicLevels[track2staff(trackIdx)] = writtenDynamicLevel(isOwnStaff ? dynamic->track() : trackIdx, segmentPositionTick);
+        }
         applyDynamic(dynamic, dynamicLevelFromSingleNoteType(type), segmentPositionTick);
 
-        if (segment->next()) {
+        if (const Segment* nextSegment = hiddenlayers::nextStart(segment)) {
             int tickPositionOffset = segmentPositionTick - segment->tick().ticks();
-            int nextSegmentPositionTick = segment->next()->tick().ticks() + tickPositionOffset;
-            applyDynamic(dynamic, prevDynamicLevel, nextSegmentPositionTick);
+            int nextSegmentPositionTick = nextSegment->tick().ticks() + tickPositionOffset;
+            for (const auto& [staffIdx, level] : prevDynamicLevels) {
+                applyDynamic(dynamic, level, nextSegmentPositionTick, staffIdx);
+            }
         }
 
         return;
@@ -434,6 +458,11 @@ void PlaybackContext::updatePlayTechMap(const PlayTechAnnotation* annotation, co
     }
     const PlayingTechniqueType type = annotation->techniqueType();
     if (type == PlayingTechniqueType::Undefined) {
+        return;
+    }
+
+    if (type == PlayingTechniqueType::UnaCorda || type == PlayingTechniqueType::TreCorde) {
+        m_softPedalMap[segmentPositionTick] = type == PlayingTechniqueType::UnaCorda;
         return;
     }
 
@@ -568,10 +597,25 @@ void PlaybackContext::handleSpanners(const ID partId, const Score* score, const 
 
 void PlaybackContext::handleHairpin(const Hairpin* hairpin, const int tickPositionOffset)
 {
+    if (hairpin->voiceAssignment() != VoiceAssignment::ALL_VOICE_IN_INSTRUMENT || m_partEndTrack - m_partStartTrack <= VOICES) {
+        handleHairpinOnStaff(hairpin, tickPositionOffset, hairpin->track(), false);
+        return;
+    }
+
+    // Over all staves: every staff starts from its own level
+    for (track_idx_t trackIdx = m_partStartTrack; trackIdx < m_partEndTrack; trackIdx += VOICES) {
+        const bool isOwnStaff = track2staff(trackIdx) == hairpin->staffIdx();
+        handleHairpinOnStaff(hairpin, tickPositionOffset, isOwnStaff ? hairpin->track() : trackIdx, true);
+    }
+}
+
+void PlaybackContext::handleHairpinOnStaff(const Hairpin* hairpin, const int tickPositionOffset, const track_idx_t trackIdx,
+                                           bool isOnlyThisStaff)
+{
     int spannerFrom = hairpin->tick().ticks();
     int spannerTo = spannerFrom + std::abs(hairpin->ticks().ticks());
 
-    const track_idx_t trackIdx = hairpin->track();
+    const staff_idx_t onlyStaffIdx = isOnlyThisStaff ? track2staff(trackIdx) : muse::nidx;
 
     // --- Check start tick
     {
@@ -598,10 +642,13 @@ void PlaybackContext::handleHairpin(const Hairpin* hairpin, const int tickPositi
 
     // If the hairpin has no specific start level, use the currently-applicable level at the start tick of the hairpin
     const dynamic_level_t levelFrom
-        = hasNominalLevelFrom ? nominalLevelFrom : appliableDynamicLevel(trackIdx, spannerFrom + tickPositionOffset);
+        = hasNominalLevelFrom ? nominalLevelFrom : writtenDynamicLevel(trackIdx, spannerFrom + tickPositionOffset);
 
     // --- Determine levelTo
-    const dynamic_level_t nominalLevelTo = findNominalEndDynamicLevel(hairpin);
+    const bool isOwnStaff = track2staff(trackIdx) == hairpin->staffIdx();
+    const dynamic_level_t nominalLevelTo = isOwnStaff || hairpin->dynamicTypeTo() != DynamicType::OTHER
+                                           ? findNominalEndDynamicLevel(hairpin)
+                                           : nominalDynamicLevel(trackIdx, spannerTo + tickPositionOffset);
     const bool hasNominalLevelTo = nominalLevelTo != NATURAL_DYNAMIC_LEVEL;
 
     // If there is an end dynamic marking, check if it matches the 'direction' of the hairpin (cresc. vs dim.)
@@ -636,13 +683,13 @@ void PlaybackContext::handleHairpin(const Hairpin* hairpin, const int tickPositi
                                                                hairpin->veloChangeMethod());
 
     for (const auto& pair : dynamicsCurve) {
-        applyDynamic(hairpin, levelFrom + pair.second, spannerFrom + pair.first + tickPositionOffset);
+        applyDynamic(hairpin, levelFrom + pair.second, spannerFrom + pair.first + tickPositionOffset, onlyStaffIdx);
     }
 
     if (hasNominalLevelTo && !useNominalLevelTo && !hasDynamicAtEndTick) {
         // If there is a dynamic at the end of the hairpin that we couldn't use because it didn't match the direction of the hairpin,
         // insert that dynamic directly after the hairpin
-        applyDynamic(hairpin, nominalLevelTo, spannerTo + tickPositionOffset);
+        applyDynamic(hairpin, nominalLevelTo, spannerTo + tickPositionOffset, onlyStaffIdx);
     }
 }
 
@@ -788,6 +835,7 @@ void PlaybackContext::handleMeasureRepeats(const std::vector<const MeasureRepeat
             copyItemsInRange(m_textArticulationsByTrack, startTick, endTick, newItemsOffsetTick);
             copyItemsInRange(m_syllablesByTrack, startTick, endTick, newItemsOffsetTick);
             copyItemsInRange(m_playTechniquesMap, startTick, endTick, newItemsOffsetTick);
+            copyItemsInRange(m_softPedalMap, startTick, endTick, newItemsOffsetTick);
 
             currMeasure = currMeasure->nextMeasure();
             if (!currMeasure) {
@@ -802,7 +850,8 @@ void PlaybackContext::handleMeasureRepeats(const std::vector<const MeasureRepeat
     }
 }
 
-void PlaybackContext::applyDynamic(const EngravingItem* dynamicItem, const dynamic_level_t dynamicLevel, const int positionTick)
+void PlaybackContext::applyDynamic(const EngravingItem* dynamicItem, const dynamic_level_t dynamicLevel, const int positionTick,
+                                   const staff_idx_t onlyStaffIdx)
 {
     const VoiceAssignment voiceAssignment = dynamicItem->getProperty(Pid::VOICE_ASSIGNMENT).value<VoiceAssignment>();
     const track_idx_t dynamicTrackIdx = dynamicItem->track();
@@ -824,7 +873,7 @@ void PlaybackContext::applyDynamic(const EngravingItem* dynamicItem, const dynam
     };
 
     for (track_idx_t trackIdx = m_partStartTrack; trackIdx < m_partEndTrack; ++trackIdx) {
-        if (!trackAccepted(trackIdx)) {
+        if (!trackAccepted(trackIdx) || (onlyStaffIdx != muse::nidx && track2staff(trackIdx) != onlyStaffIdx)) {
             continue;
         }
 

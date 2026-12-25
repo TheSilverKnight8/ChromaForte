@@ -1254,6 +1254,8 @@ enum class PlayingTechniqueType {
     HandbellsDamp      = int(mu::engraving::PlayingTechniqueType::HandbellsDamp),
     HandbellsLV        = int(mu::engraving::PlayingTechniqueType::HandbellsLV),
     HandbellsR         = int(mu::engraving::PlayingTechniqueType::HandbellsR),
+    UnaCorda           = int(mu::engraving::PlayingTechniqueType::UnaCorda),
+    TreCorde           = int(mu::engraving::PlayingTechniqueType::TreCorde),
 };
 Q_ENUM_NS(PlayingTechniqueType);
 

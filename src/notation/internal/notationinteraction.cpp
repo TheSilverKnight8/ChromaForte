@@ -64,6 +64,7 @@
 #include "engraving/dom/gradualtempochange.h"
 #include "engraving/dom/guitarbend.h"
 #include "engraving/dom/hammeronpulloff.h"
+#include "engraving/dom/hiddenlayers.h"
 #include "engraving/dom/image.h"
 #include "engraving/dom/instrchange.h"
 #include "engraving/dom/keysig.h"
@@ -2458,7 +2459,15 @@ void NotationInteraction::applyPaletteElementToList(EngravingItem* element, mu::
     if (element->isSLine() && !element->isGlissando() && !element->isGuitarBend() && addSingle) {
         mu::engraving::Segment* startSegment = cr1->segment();
         mu::engraving::Segment* endSegment = cr2->segment();
-        if (elementType == mu::engraving::ElementType::PEDAL && cr2 != cr1) {
+        if (elementType == mu::engraving::ElementType::PEDAL && cr2 != cr1
+            && hiddenlayers::appliesTo(score, cr2->staffIdx(), cr2->tick())) {
+            ChordRestNavigateOptions options;
+            options.skipGrace = true;
+            options.anyLayer = true;
+            options.afterEnd = true;
+            const ChordRest* next = mu::engraving::nextChordRest(cr2, options);
+            endSegment = next ? next->segment() : nullptr;
+        } else if (elementType == mu::engraving::ElementType::PEDAL && cr2 != cr1) {
             endSegment = endSegment->nextCR(cr2->track());
         } else {
             // Ensure that list-selection results in the same endSegment as range selection
@@ -2889,6 +2898,15 @@ void NotationInteraction::doAddSlur(const Slur* slurTemplate)
         track_idx_t startTrack = staff2track(sel.staffStart());
         track_idx_t endTrack = staff2track(sel.staffEnd());
         for (track_idx_t track = startTrack; track < endTrack; ++track) {
+            if (hiddenlayers::appliesTo(score(), track2staff(track), sel.tickStart())) {
+                // One slur for the staff, not one for every layer
+                const std::pair<Chord*, Chord*> chords = hiddenlayers::outerChords(sel, track2staff(track));
+                if (chords.first != chords.second) {
+                    doAddSlur(chords.first, chords.second, slurTemplate);
+                }
+                track += VOICES - 1;
+                continue;
+            }
             firstChordRest = nullptr;
             secondChordRest = nullptr;
             for (EngravingItem* e : el) {
@@ -2951,6 +2969,8 @@ void NotationInteraction::doAddSlur(const Slur* slurTemplate)
         if (firstChordRest == secondItem && (!firstItem || firstItem->isChordRest())) {
             ChordRestNavigateOptions options;
             options.disableOverRepeats = true;
+            options.anyLayer = true;
+            options.afterEnd = true;
             secondItem = nextChordRest(toChordRest(firstItem), options);
         }
 
@@ -2995,7 +3015,8 @@ void NotationInteraction::doAddSlur(EngravingItem* firstItem, EngravingItem* sec
             partialSlur->undoSetOutgoing(true);
             firstChordRest = toChordRest(cr);
             const Measure* endMeas = otherElement->findMeasure();
-            ChordRest* endCr = endMeas->lastChordRest(otherElement->track());
+            ChordRest* endCr = hiddenlayers::enabled() ? hiddenlayers::outerChordRest(endMeas, cr, true)
+                               : endMeas->lastChordRest(otherElement->track());
             secondChordRest = endCr;
         } else {
             partialSlur->undoSetIncoming(true);
@@ -3006,7 +3027,8 @@ void NotationInteraction::doAddSlur(EngravingItem* firstItem, EngravingItem* sec
                     startMeas = startMeas->nextMeasure();
                 }
             }
-            ChordRest* startCr = startMeas->firstChordRest(otherElement->track());
+            ChordRest* startCr = hiddenlayers::enabled() ? hiddenlayers::outerChordRest(startMeas, cr, false)
+                                 : startMeas->firstChordRest(otherElement->track());
             firstChordRest = startCr;
         }
         slurTemplate = partialSlur;

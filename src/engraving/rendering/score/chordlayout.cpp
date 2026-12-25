@@ -203,7 +203,8 @@ void ChordLayout::layoutPitched(Chord* item, LayoutContext& ctx)
             = std::make_pair(item->vStaffIdx(), item->downLine()) < std::make_pair(spanArp->vStaffIdx(), spanArp->chord()->upLine());
         bool belowEnd = std::make_pair(item->vStaffIdx(), item->upLine()) > std::make_pair(endChord->vStaffIdx(), endChord->downLine());
 
-        if (!(aboveStart || belowEnd)) {
+        // With hidden layers the order of the chords says nothing about their height: all of them are covered
+        if (!(aboveStart || belowEnd) || hiddenlayers::enabled()) {
             ElementType elType = spanArp->type();
             const PaddingTable& paddingTable = item->score()->paddingTable();
             double arpeggioNoteDistance = paddingTable.at(elType).at(ElementType::NOTE) * mag_;

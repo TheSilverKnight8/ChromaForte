@@ -22,6 +22,10 @@
 
 #include "arpeggio.h"
 
+#include <algorithm>
+
+#include "containers.h"
+
 #include "../editing/elementeditdata.h"
 #include "../editing/mscoreview.h"
 #include "../editing/undo.h"
@@ -29,6 +33,7 @@
 
 #include "accidental.h"
 #include "chord.h"
+#include "hiddenlayers.h"
 #include "note.h"
 #include "page.h"
 #include "part.h"
@@ -84,7 +89,7 @@ void Arpeggio::findAndAttachToChords()
     const Part* part = _chord->part();
     const track_idx_t btrack = part->endTrack();
 
-    if (strack + m_span > btrack) {
+    if (strack + m_span > btrack && !hiddenlayers::enabled()) {
         rebaseEndAnchor(AnchorRebaseDirection::UP);
     }
 
@@ -118,8 +123,109 @@ void Arpeggio::detachFromChords(track_idx_t strack, track_idx_t etrack)
     }
 }
 
+//! From top to bottom: by staff, then by pitch
+static std::vector<Chord*> chordsBetween(const Segment* segment, track_idx_t strack, track_idx_t etrack)
+{
+    std::vector<Chord*> result;
+    for (track_idx_t track = strack; track < etrack; ++track) {
+        EngravingItem* e = segment->element(track);
+        if (e && e->isChord()) {
+            result.push_back(toChord(e));
+        }
+    }
+    std::stable_sort(result.begin(), result.end(), [](const Chord* a, const Chord* b) {
+        return a->staffIdx() != b->staffIdx() ? a->staffIdx() < b->staffIdx() : a->upNote()->pitch() > b->upNote()->pitch();
+    });
+    return result;
+}
+
+std::vector<Chord*> Arpeggio::chords() const
+{
+    return chord() && chord()->segment() ? chordsBetween(chord()->segment(), track(), endTrack() + 1) : std::vector<Chord*>();
+}
+
+Chord* Arpeggio::topChord() const
+{
+    const std::vector<Chord*> all = hiddenlayers::enabled() ? chords() : std::vector<Chord*>();
+    return all.empty() ? chord() : all.front();
+}
+
+Chord* Arpeggio::bottomChord() const
+{
+    if (!hiddenlayers::enabled()) {
+        EngravingItem* e = chord()->segment()->element(endTrack());
+        return e && e->isChord() ? toChord(e) : chord();
+    }
+    const std::vector<Chord*> all = chords();
+    if (all.empty()) {
+        return chord();
+    }
+    // The chord with the lowest note, on the last staff
+    return *std::min_element(all.begin(), all.end(), [](const Chord* a, const Chord* b) {
+        return a->staffIdx() != b->staffIdx() ? a->staffIdx() > b->staffIdx() : a->downNote()->pitch() < b->downNote()->pitch();
+    });
+}
+
+void Arpeggio::setChords(const std::vector<Chord*>& chords)
+{
+    if (chords.empty()) {
+        return;
+    }
+    const auto byTrack = [](const Chord* a, const Chord* b) { return a->track() < b->track(); };
+    Chord* first = *std::min_element(chords.begin(), chords.end(), byTrack);
+    const Chord* last = *std::max_element(chords.begin(), chords.end(), byTrack);
+
+    for (Chord* c : chordsBetween(chord()->segment(), part()->startTrack(), part()->endTrack())) {
+        if (c->spanArpeggio() == this) {
+            c->undoChangeSpanArpeggio(nullptr); // the layout marks the chords again
+        }
+    }
+    undoChangeProperty(Pid::ARPEGGIO_SPAN, int(last->track() - first->track()) + 1);
+    score()->undoChangeParent(this, first, first->staffIdx());
+    triggerLayout();
+}
+
+void Arpeggio::markChords(bool isAdded)
+{
+    if (!chord() || !chord()->explicitParent() || chord()->isGrace()) {
+        return;
+    }
+    for (Chord* c : chordsBetween(chord()->segment(), part()->startTrack(), part()->endTrack())) {
+        const bool isMine = c->track() >= track() && c->track() <= endTrack();
+        if (isAdded && isMine) {
+            c->setSpanArpeggio(this);
+        } else if (!isAdded && c->spanArpeggio() == this) {
+            c->setSpanArpeggio(nullptr);
+        }
+    }
+}
+
+void Arpeggio::rebaseAnchor(Grip grip, AnchorRebaseDirection direction)
+{
+    const std::vector<Chord*> here = chordsBetween(chord()->segment(), part()->startTrack(), part()->endTrack());
+    const std::vector<Chord*> mine = chords();
+    if (mine.empty()) {
+        return;
+    }
+    int from = muse::indexOf(here, mine.front());
+    int to = muse::indexOf(here, mine.back());
+    int& end = grip == Grip::START ? from : to;
+    // A step can add nothing, when a chord is in between the others by its layer: go on to the next one
+    do {
+        end += direction == AnchorRebaseDirection::UP ? -1 : 1;
+        if (from < 0 || from > to || to >= int(here.size())) {
+            return;
+        }
+        setChords(std::vector<Chord*>(here.begin() + from, here.begin() + to + 1));
+    } while (chords() == mine);
+}
+
 void Arpeggio::rebaseStartAnchor(AnchorRebaseDirection direction)
 {
+    if (hiddenlayers::enabled()) {
+        rebaseAnchor(Grip::START, direction);
+        return;
+    }
     if (direction == AnchorRebaseDirection::UP) {
         // Move arpeggio to chord above
         Staff* s = staff();
@@ -158,6 +264,10 @@ void Arpeggio::rebaseStartAnchor(AnchorRebaseDirection direction)
 
 void Arpeggio::rebaseEndAnchor(AnchorRebaseDirection direction)
 {
+    if (hiddenlayers::enabled()) {
+        rebaseAnchor(Grip::END, direction);
+        return;
+    }
     if (direction == AnchorRebaseDirection::UP) {
         // Move end to chord above
         for (int curTrack = static_cast<int>(track()) + m_span - 2; curTrack >= static_cast<int>(track()); curTrack--) {
@@ -222,6 +332,24 @@ void Arpeggio::dragGrip(EditData& ed)
 
     PointF pos = PointF(chord()->canvasPos().x(), ed.pos.y());
     EngravingItem* e = ed.view()->elementNear(pos);
+
+    if (hiddenlayers::enabled()) {
+        (ed.curGrip == Grip::START ? m_userLen1 : m_userLen2) += ed.curGrip == Grip::START ? -ed.delta.y() : ed.delta.y();
+        const std::vector<Chord*> here = chordsBetween(chord()->segment(), part()->startTrack(), part()->endTrack());
+        const std::vector<Chord*> mine = chords();
+        const int target = e && e->isNote() ? muse::indexOf(here, toNote(e)->chord()) : -1;
+        if (target >= 0 && !mine.empty()) {
+            const int from = ed.curGrip == Grip::START ? target : muse::indexOf(here, mine.front());
+            const int to = ed.curGrip == Grip::END ? target : muse::indexOf(here, mine.back());
+            const bool isChange = here[target] != (ed.curGrip == Grip::START ? mine.front() : mine.back());
+            if (from <= to && isChange) {
+                setChords(std::vector<Chord*>(here.begin() + from, here.begin() + to + 1));
+                (ed.curGrip == Grip::START ? m_userLen1 : m_userLen2) = 0.0;
+            }
+        }
+        triggerLayout();
+        return;
+    }
 
     if (ed.curGrip == Grip::START) {
         m_userLen1 -= ed.delta.y();
@@ -303,6 +431,7 @@ std::vector<LineF> Arpeggio::gripAnchorLines(Grip grip) const
         if (e && e->isChord()) {
             upNote = toChord(e)->upNote();
         }
+        upNote = hiddenlayers::enabled() ? topChord()->upNote() : upNote;
         result.push_back(LineF(upNote->canvasPos(), gripCanvasPos));
     } else if (grip == Grip::END) {
         Note* downNote = _chord->downNote();
@@ -310,6 +439,7 @@ std::vector<LineF> Arpeggio::gripAnchorLines(Grip grip) const
         if (e && e->isChord()) {
             downNote = toChord(e)->downNote();
         }
+        downNote = hiddenlayers::enabled() ? bottomChord()->downNote() : downNote;
 
         result.push_back(LineF(downNote->canvasPos(), gripCanvasPos));
     }
@@ -417,6 +547,9 @@ EngravingItem* Arpeggio::drop(EditData& data)
         }
         a->setTrack(track());
         a->setParent(explicitParent());
+        if (hiddenlayers::enabled()) {
+            a->setSpan(m_span);
+        }
         score()->undoAddElement(a);
     }
         return e;

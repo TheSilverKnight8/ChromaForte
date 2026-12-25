@@ -22,6 +22,7 @@
 
 #include "spannermap.h"
 #include "spanner.h"
+#include "hiddenlayers.h"
 #include "part.h"
 
 #include "log.h"
@@ -100,7 +101,7 @@ const SpannerMap::IntervalList& SpannerMap::findOverlapping(int start, int stop,
 
 void SpannerMap::collectIntervals(IntervalList& regularIntervals, IntervalList& collisionFreeIntervals) const
 {
-    using IntervalsByType = std::map<ElementType, IntervalList>;
+    using IntervalsByType = std::map<std::pair<ElementType, size_t>, IntervalList>;
     using IntervalsByPart = std::map<ID, IntervalsByType>;
 
     IntervalsByPart intervalsByPart;
@@ -117,9 +118,10 @@ void SpannerMap::collectIntervals(IntervalList& regularIntervals, IntervalList& 
         int newSpannerEndTick = spanner->tick2().ticks();
 
         IntervalsByType& intervalsByType = intervalsByPart[spanner->part()->id()];
-        IntervalList& intervalList = intervalsByType[spanner->type()];
+        const size_t group = hiddenlayers::collisionGroup(spanner);
+        IntervalList& intervalList = intervalsByType[{ spanner->type(), group }];
 
-        if (!intervalList.empty()) {
+        if (!intervalList.empty() && !(hiddenlayers::enabled() && (spanner->isSlur() || spanner->isTrill()))) {
             auto lastIntervalIt = intervalList.rbegin();
             if (lastIntervalIt->stop >= newSpannerStartTick) {
                 if (!lastIntervalIt->value->isLinked(spanner)) {

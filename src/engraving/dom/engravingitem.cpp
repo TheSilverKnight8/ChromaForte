@@ -55,6 +55,7 @@
 
 #include "chord.h"
 #include "factory.h"
+#include "hiddenlayers.h"
 #include "linkedobjects.h"
 #include "masterscore.h"
 #include "measure.h"
@@ -1317,6 +1318,13 @@ bool EngravingItem::appliesToAllVoicesInInstrument() const
 void EngravingItem::setInitialTrackAndVoiceAssignment(track_idx_t track, bool curVoiceOnlyOverride)
 {
     IF_ASSERT_FAILED(track != muse::nidx) {
+        return;
+    }
+
+    if (hiddenlayers::enabled()) {
+        // Each staff has its own dynamics, unless the user makes one apply to both (SPEC.md, section 3.5)
+        setTrack(trackZeroVoice(track));
+        setProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_STAFF);
         return;
     }
 

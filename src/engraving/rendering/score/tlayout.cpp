@@ -72,6 +72,7 @@
 #include "dom/harppedaldiagram.h"
 #include "dom/harmonicmark.h"
 #include "dom/harmony.h"
+#include "dom/hiddenlayers.h"
 #include "dom/hook.h"
 
 #include "dom/image.h"
@@ -890,7 +891,7 @@ void TLayout::layoutChordBracket(const ChordBracket* item, Arpeggio::LayoutData*
 
     ldata->setShape(Shape(RectF(0.0, ldata->top, item->hookLength().toMM(spatium), ldata->bottom), item));
 
-    const Note* upnote = item->chord()->upNote();
+    const Note* upnote = item->topChord()->upNote();
     ldata->setPosY(upnote->y() + upnote->ldata()->bbox().top());
 
     Shape chordShape = item->chord()->shape();
@@ -6311,7 +6312,10 @@ void TLayout::layoutTrillSegment(TrillSegment* item, LayoutContext& ctx)
         trill->setCueNoteChord(ornament->cueNoteChord());
         ArticulationAnchor anchor = ornament->anchor();
         if (anchor == ArticulationAnchor::AUTO) {
-            trill->setPlacement(isDownTrack(trill->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
+            const EngravingItem* start = trill->startElement();
+            const bool below = hiddenlayers::enabled() ? start && start->isChord() && hiddenlayers::isLower(toChord(start))
+                               : isDownTrack(trill->track());
+            trill->setPlacement(below ? PlacementV::BELOW : PlacementV::ABOVE);
         } else {
             trill->setPlacement(anchor == ArticulationAnchor::TOP ? PlacementV::ABOVE : PlacementV::BELOW);
         }

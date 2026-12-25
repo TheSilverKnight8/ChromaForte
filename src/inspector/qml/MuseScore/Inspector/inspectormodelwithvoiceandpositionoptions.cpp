@@ -39,7 +39,10 @@ void InspectorModelWithVoiceAndPositionOptions::createProperties()
         onPropertyValueChanged(pid, newValue);
         updateIsStaveCenteringAvailable();
     });
-    m_voiceAssignment = buildPropertyItem(Pid::VOICE_ASSIGNMENT);
+    // Reset gives what a new dynamic has: one staff (SPEC.md, section 3.5). The engine's own default stays, as files rely on it.
+    m_voiceAssignment = buildPropertyItem(Pid::VOICE_ASSIGNMENT, nullptr, nullptr, [this](const mu::engraving::Pid pid) {
+        onPropertyValueChanged(pid, static_cast<int>(VoiceAssignment::ALL_VOICE_IN_STAFF));
+    });
     m_voice = buildPropertyItem(Pid::VOICE);
     m_centerBetweenStaves = buildPropertyItem(Pid::CENTER_BETWEEN_STAVES);
     updateIsMultiStaffInstrument();
@@ -50,6 +53,7 @@ void InspectorModelWithVoiceAndPositionOptions::loadProperties()
 {
     loadPropertyItem(m_voiceBasedPosition);
     loadPropertyItem(m_voiceAssignment);
+    m_voiceAssignment->setIsModified(m_voiceAssignment->value() != QVariant(static_cast<int>(VoiceAssignment::ALL_VOICE_IN_STAFF)));
     loadPropertyItem(m_voice);
     loadPropertyItem(m_centerBetweenStaves);
     updateIsMultiStaffInstrument();

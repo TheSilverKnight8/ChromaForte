@@ -22,6 +22,8 @@
 
 #include "chordarticulationsrenderer.h"
 
+#include "dom/hiddenlayers.h"
+
 #include "bendsrenderer.h"
 #include "noterenderer.h"
 #include "gracechordcontext.h"
@@ -122,7 +124,7 @@ bool ChordArticulationsRenderer::renderChordArticulations(const Chord* chord, co
             return true;
         }
 
-        if (ArpeggioRenderer::isAbleToRender(type) && chord->arpeggio()) {
+        if (ArpeggioRenderer::isAbleToRender(type) && hiddenlayers::arpeggioOf(chord)) {
             ArpeggioRenderer::render(chord, type, ctx, result);
             return true;
         }

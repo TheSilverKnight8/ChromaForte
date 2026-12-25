@@ -27,10 +27,12 @@
 #include "arpeggio.h"
 #include "beam.h"
 #include "chord.h"
+#include "hiddenlayers.h"
 #include "measure.h"
 #include "navigate.h"
 #include "note.h"
 #include "part.h"
+#include "rest.h"
 #include "score.h"
 #include "staff.h"
 #include "stafftype.h"
@@ -59,18 +61,24 @@ SlurSegment::SlurSegment(const SlurSegment& ss)
 //   searchCR
 //---------------------------------------------------------
 
+//! The rests that hidden layers keep out of sight
+static bool isGapRest(const EngravingItem* item)
+{
+    return hiddenlayers::enabled() && item->isRest() && toRest(item)->isGap();
+}
+
 static ChordRest* searchCR(Segment* segment, track_idx_t startTrack, track_idx_t endTrack)
 {
     for (Segment* s = segment; s; s = s->next(SegmentType::ChordRest)) {       // restrict search to measure
         if (startTrack > endTrack) {
             for (int t = static_cast<int>(startTrack) - 1; t >= static_cast<int>(endTrack); --t) {
-                if (s->element(t)) {
+                if (s->element(t) && !isGapRest(s->element(t))) {
                     return toChordRest(s->element(t));
                 }
             }
         } else {
             for (track_idx_t t = startTrack; t < endTrack; ++t) {
-                if (s->element(t)) {
+                if (s->element(t) && !isGapRest(s->element(t))) {
                     return toChordRest(s->element(t));
                 }
             }
@@ -140,12 +148,13 @@ bool SlurSegment::edit(EditData& ed)
 
     ChordRestNavigateOptions options;
     options.disableOverRepeats = true;
+    options.anyLayer = true;
 
     if (ed.key == Key_Left) {
         if (extendToBarLine) {
             const Measure* measure = e->measure();
             if (start) {
-                cr = measure->firstChordRest(e->track());
+                cr = hiddenlayers::outerChordRest(measure, e, false);
                 if (!cr->hasPrecedingJumpItem()) {
                     return false;
                 }
@@ -173,7 +182,7 @@ bool SlurSegment::edit(EditData& ed)
             if (start && e->hasPrecedingJumpItem()) {
                 sl->undoSetIncoming(false);
             } else if (!start) {
-                cr = measure->lastChordRest(e->track());
+                cr = hiddenlayers::outerChordRest(measure, e, true);
                 if (!cr->hasFollowingJumpItem()) {
                     return false;
                 }

@@ -116,10 +116,7 @@ Ret EngravingProject::setupMasterScore(bool forceMode)
     m_masterScore->createPaddingTable();
     m_masterScore->connectTies();
     m_masterScore->undoRemoveStaleTieJumpPoints(false);
-    {
-        const ScoreLoad loading; // changes made while loading are not in the undo history
-        hiddenlayers::updateRests(m_masterScore);
-    }
+    hiddenlayers::prepareAfterReading(m_masterScore);
 
     for (Part* p : m_masterScore->parts()) {
         p->updateHarmonyChannels(false);

@@ -65,6 +65,7 @@ protected:
 public:
     static const String PEDAL_SYMBOL;
     static const String STAR_SYMBOL;
+    static const String SOSTENUTO_SYMBOL;
 
     Pedal(EngravingItem* parent);
 
@@ -73,6 +74,11 @@ public:
     LineSegment* createLineSegment(System* parent) override;
     PropertyValue propertyDefault(Pid propertyId) const override;
     bool setProperty(Pid propertyId, const PropertyValue& v) override;
+
+    //! The middle pedal: it only holds the notes that are down when it is pressed. Known by its text, as in MusicXML files.
+    bool isSostenuto() const;
+    //! Writes "Sost.", and keeps it when the style of the score has another text for pedals
+    void setSostenutoText();
 
     Pedal* findNextInStaff() const;
     bool connect45HookToNext() const;

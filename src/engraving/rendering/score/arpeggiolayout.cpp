@@ -23,6 +23,7 @@
 
 #include "dom/arpeggio.h"
 #include "dom/chord.h"
+#include "dom/hiddenlayers.h"
 #include "dom/ledgerline.h"
 #include "dom/part.h"
 #include "dom/score.h"
@@ -43,6 +44,12 @@ void ArpeggioLayout::layoutArpeggio2(Arpeggio* item, LayoutContext& ctx)
     }
 
     TLayout::layoutItem(item, ctx);
+
+    if (hiddenlayers::enabled() && item->isArpeggio()) {
+        // The highest note may be in another chord than the one the arpeggio belongs to
+        const Note* top = item->topChord()->upNote();
+        item->mutldata()->setPosY(top->y() - top->headHeight() * .5);
+    }
 }
 
 //
@@ -124,8 +131,7 @@ void ArpeggioLayout::clearAccidentals(Arpeggio* item, LayoutContext& ctx)
     }
 
     const Segment* seg = item->chord()->segment();
-    const EngravingItem* endEl = seg->element(item->endTrack());
-    const Chord* endChord = endEl && endEl->isChord() ? toChord(endEl) : item->chord();
+    const Chord* endChord = item->bottomChord();
 
     const Part* part = item->part();
     const track_idx_t partStartTrack = part->startTrack();
@@ -149,7 +155,7 @@ void ArpeggioLayout::clearAccidentals(Arpeggio* item, LayoutContext& ctx)
         // Only check chords the arpeggio doesn't span on staves the arpeggios span
         // We already calculated the gap between chords it does span in ChordLayout::layoutPitched
         bool aboveStart
-            = std::make_pair(chord->vStaffIdx(), chord->downLine()) < std::make_pair(item->vStaffIdx(), item->chord()->upLine());
+            = std::make_pair(chord->vStaffIdx(), chord->downLine()) < std::make_pair(item->vStaffIdx(), item->topChord()->upLine());
         bool belowEnd = std::make_pair(chord->vStaffIdx(), chord->upLine()) > std::make_pair(endChord->vStaffIdx(), endChord->downLine());
 
         if ((chord->spanArpeggio() == item && !(aboveStart || belowEnd)) || chord->vStaffIdx() < item->vStaffIdx()
@@ -247,16 +253,12 @@ double ArpeggioLayout::insetDistance(const Arpeggio* item, const LayoutContext& 
 
     // Only be concerned about the top/bottom of an arpeggio line if this is the start/end chord
 
-    const Segment* seg = item->chord()->segment();
-    Chord* endChord = item->chord();
+    const Chord* endChord = item->bottomChord();
     const PaddingTable& paddingTable = item->score()->paddingTable();
-    if (EngravingItem* e = seg->element(item->endTrack())) {
-        endChord = e->isChord() ? toChord(e) : endChord;
-    }
     bool arpStartStave = chord->vStaffIdx() == item->vStaffIdx();
     bool arpEndStave = chord->vStaffIdx() == endChord->vStaffIdx();
 
-    double arpeggioTop = arpStartStave ? insetTop(item, item->chord()) * mag_ : -ARBITRARY_ARPEGGIO_LENGTH;
+    double arpeggioTop = arpStartStave ? insetTop(item, item->topChord()) * mag_ : -ARBITRARY_ARPEGGIO_LENGTH;
     double arpeggioBottom = arpEndStave ? insetBottom(item, endChord) * mag_ : ARBITRARY_ARPEGGIO_LENGTH;
 
     ArpeggioType type = item->arpeggioType();
@@ -309,14 +311,10 @@ double ArpeggioLayout::insetDistance(const Arpeggio* item, const LayoutContext& 
 
 double ArpeggioLayout::computeHeight(const Arpeggio* item)
 {
-    Chord* chord = item->chord();
+    const Chord* chord = item->topChord();
     double y = chord->upNote()->pagePos().y() - chord->upNote()->headHeight() * .5;
 
-    Note* downNote = chord->downNote();
-    EngravingItem* e = chord->segment()->element(item->track() + item->span() - 1);
-    if (e && e->isChord()) {
-        downNote = toChord(e)->downNote();
-    }
+    const Note* downNote = item->bottomChord()->downNote();
     double h = downNote->pagePos().y() + downNote->headHeight() * .5 - y;
     return h;
 }
@@ -335,13 +333,13 @@ double ArpeggioLayout::calcTop(const Arpeggio* item, const LayoutConfiguration& 
         // if the top is in the staff on a space, move it up
         // if the bottom note is on a line, the distance is 0.25 spaces
         // if the bottom note is on a space, the distance is 0.5 spaces
-        int topNoteLine = item->chord()->upNote()->line();
+        int topNoteLine = item->topChord()->upNote()->line();
         int lines = item->staff()->lines(item->tick());
         int bottomLine = (lines - 1) * 2;
         if (topNoteLine <= 0 || topNoteLine % 2 == 0 || topNoteLine >= bottomLine) {
             return top;
         }
-        int downNoteLine = item->chord()->downNote()->line();
+        int downNoteLine = item->topChord()->downNote()->line();
         if (downNoteLine % 2 == 1 && downNoteLine < bottomLine) {
             return top - 0.4 * item->spatium();
         }

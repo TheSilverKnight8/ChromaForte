@@ -201,6 +201,9 @@ ChordRest* nextChordRest(const ChordRest* cr, const ChordRestNavigateOptions& op
         if (options.disableOverRepeats && !segmentsAreAdjacent(curSeg, seg)) {
             return nullptr;
         }
+        if (anyLayer && options.afterEnd && seg->tick() < cr->endTick()) {
+            continue;
+        }
         ChordRest* e = anyLayer ? hiddenlayers::closest(seg, track2staff(track), cr) : toChordRest(seg->element(track));
         if (e) {
             if (options.skipMeasureRepeatRests && e->isRest() && e->measure()->isMeasureRepeatGroup(track2staff(track))) {

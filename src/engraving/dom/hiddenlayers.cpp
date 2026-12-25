@@ -20,20 +20,30 @@
 #include "hiddenlayers.h"
 
 #include <algorithm>
+#include <set>
 
+#include "arpeggio.h"
 #include "beam.h"
 #include "chord.h"
+#include "factory.h"
+#include "masterscore.h"
 #include "measure.h"
 #include "mscore.h"
 #include "note.h"
 #include "part.h"
+#include "pedal.h"
 #include "rest.h"
 #include "score.h"
 #include "segment.h"
+#include "select.h"
+#include "slur.h"
 #include "staff.h"
+#include "tie.h"
+#include "tremolotwochord.h"
 #include "tuplet.h"
 
 #include "../editing/editchord.h"
+#include "../editing/editspanner.h"
 
 using namespace mu::engraving;
 
@@ -529,6 +539,21 @@ bool isTupletTick(const Measure* measure, const Fraction& tick)
     return (denominator & (denominator - 1)) != 0;
 }
 
+//! Whether no note or tuplet of this layer sounds between these times, apart from the given chords
+static bool isFree(const Score* score, track_idx_t track, const Fraction& from, const Fraction& to,
+                   const std::vector<const ChordRest*>& except = {})
+{
+    for (const Measure* m = score->tick2measure(from); m && m->tick() < to; m = m->nextMeasure()) {
+        for (const Segment* s = m->first(SegmentType::ChordRest); s && s->tick() < to; s = s->next(SegmentType::ChordRest)) {
+            const ChordRest* cr = s->cr(track);
+            if (cr && (cr->isChord() || cr->tuplet()) && cr->endTick() > from && !muse::contains(except, cr)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks)
 {
     const Measure* measure = score->tick2measure(tick);
@@ -559,21 +584,335 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
     // Otherwise the first layer with nothing sounding for the whole length of the note
     const Fraction etick = tick + ticks;
     for (track_idx_t track = strack; track < strack + VOICES; ++track) {
-        bool free = true;
-        for (const Measure* m = measure; m && m->tick() < etick && free; m = m->nextMeasure()) {
-            for (const Segment* s = m->first(SegmentType::ChordRest); s && s->tick() < etick; s = s->next(SegmentType::ChordRest)) {
-                const ChordRest* cr = s->cr(track);
-                if (cr && (cr->isChord() || cr->tuplet()) && cr->endTick() > tick) {
-                    free = false;
-                    break;
-                }
-            }
-        }
-        if (free) {
+        if (isFree(score, track, tick, etick)) {
             return track;
         }
     }
     return muse::nidx;
+}
+
+//! Undoable. No note may be in the way in the new layer.
+static void moveToLayer(Chord* chord, track_idx_t track)
+{
+    if (chord->track() == track) {
+        return;
+    }
+    for (Segment* s = chord->measure()->first(SegmentType::ChordRest); s && s->tick() < chord->endTick();) {
+        Segment* next = s->next(SegmentType::ChordRest);
+        ChordRest* rest = s->cr(track);
+        if (rest && rest->endTick() > chord->tick()) {
+            chord->score()->undoRemoveElement(rest); // updateRests() closes what this leaves open
+        }
+        s = next;
+    }
+    Arpeggio* arpeggio = chord->arpeggio() ? chord->arpeggio() : chord->spanArpeggio();
+    const std::vector<Chord*> together = arpeggio ? arpeggio->chords() : std::vector<Chord*>();
+    for (EngravingObject* linked : chord->linkList()) {
+        Chord* c = toChord(linked);
+        c->score()->undo(new ChangeChordLayer(c, staff2track(c->staffIdx(), track2voice(track))));
+    }
+    if (arpeggio) {
+        arpeggio->setChords(together);
+    }
+}
+
+bool makeRoomToLengthen(Chord* chord, const Fraction& ticks)
+{
+    Score* score = chord->score();
+    const Fraction tick = chord->tick();
+    if (chord->tremoloTwoChord()) {
+        score->undoRemoveElement(chord->tremoloTwoChord()); // it needs two notes of the same length
+    }
+    // Notes tied to these are not next notes but the rest of the same ones, so the new length takes their place
+    std::vector<Note*> continuations;
+    for (const Note* note : chord->notes()) {
+        for (const Tie* tie = note->tieForNonPartial(); tie && tie->endNote() && tie->endNote()->tick() < tick + ticks;
+             tie = tie->endNote()->tieForNonPartial()) {
+            continuations.push_back(tie->endNote());
+        }
+    }
+    for (Note* note : continuations) {
+        if (note->chord()->tuplet()) {
+            continue;
+        }
+        if (note->chord()->notes().size() > 1) {
+            score->undoRemoveElement(note);
+        } else {
+            score->removeChordRest(note->chord(), true);
+        }
+    }
+    if (chord->tuplet() || isFree(score, chord->track(), chord->endTick(), tick + ticks)) {
+        return true; // a note in a tuplet has nowhere else to go
+    }
+
+    const track_idx_t strack = staff2track(chord->staffIdx());
+    for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+        if (!isFree(score, track, tick, tick + ticks)) {
+            continue;
+        }
+        moveToLayer(chord, track);
+        return true;
+    }
+    return false;
+}
+
+std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& notes)
+{
+    Score* score = chord->score();
+    const staff_idx_t staffIdx = chord->staffIdx();
+
+    // Where the next note starts. A note tied to the one before it is not a new note.
+    auto startsNote = [staffIdx](const Segment* s) {
+        for (track_idx_t track = staff2track(staffIdx); track < staff2track(staffIdx + 1); ++track) {
+            const ChordRest* cr = s->cr(track);
+            const std::vector<Note*> all = cr && cr->isChord() ? toChord(cr)->notes() : std::vector<Note*>();
+            if (std::any_of(all.begin(), all.end(), [](const Note* note) { return !note->tieBack(); })) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const Segment* next = chord->segment();
+    do {
+        next = next->next1(SegmentType::ChordRest);
+    } while (next && (next->tick() < chord->endTick() || !startsNote(next)));
+    const Fraction end = next ? next->tick() : score->endTick();
+    const bool isTied = std::any_of(notes.begin(), notes.end(), [](const Note* note) { return note->tieFor(); });
+    if (notes.empty() || isTied || end <= chord->endTick()) {
+        return {};
+    }
+
+    if (!chord->tuplet() && notes.size() == chord->notes().size()) {
+        score->changeCRlen(chord, end - chord->tick());
+        std::vector<Note*> added;
+        for (const Note* note : notes) {
+            for (const Tie* tie = note->tieFor(); tie && tie->endNote() && tie->endNote()->tick() < end; tie = tie->endNote()->tieFor()) {
+                added.push_back(tie->endNote());
+            }
+        }
+        return added;
+    }
+
+    // Some notes of a chord, or a note in a tuplet: notes tied to them fill the rest
+    const Fraction from = chord->endTick();
+    const track_idx_t track = trackForNewNote(score, staffIdx, from, end - from);
+    if (track == muse::nidx) {
+        return {};
+    }
+    std::vector<Note*> added;
+    score->setNoteRest(score->tick2measure(from)->undoGetSegment(SegmentType::ChordRest, from), track,
+                       notes.front()->noteVal(), end - from);
+    for (Note* note : notes) {
+        Note* previous = note;
+        for (Segment* s = score->tick2segment(from, true, SegmentType::ChordRest); s && s->tick() < end; s = s->next1(SegmentType::ChordRest)) {
+            if (!s->cr(track) || !s->cr(track)->isChord()) {
+                continue;
+            }
+            Chord* c = toChord(s->cr(track));
+            Note* next = note == notes.front() ? c->upNote() : score->addNote(c, note->noteVal());
+            if (!previous->tieFor()) {
+                Tie* tie = Factory::createTie(previous);
+                tie->setStartNote(previous);
+                tie->setEndNote(next);
+                tie->setTrack(previous->track());
+                tie->setTick(previous->tick());
+                tie->setTicks(next->tick() - previous->tick());
+                score->undoAddElement(tie);
+            }
+            added.push_back(next);
+            previous = next;
+        }
+    }
+    return added;
+}
+
+//---------------------------------------------------------
+//   Markings
+//---------------------------------------------------------
+
+std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffIdx)
+{
+    Chord* first = nullptr;
+    Chord* last = nullptr;
+    for (const Segment* s = range.startSegment(); s && s != range.endSegment(); s = s->next1MM()) {
+        ChordRest* cr = s->isChordRestType() ? closest(s, staffIdx, nullptr) : nullptr;
+        if (cr && cr->isChord()) {
+            first = first ? first : toChord(cr);
+            last = toChord(cr);
+        }
+    }
+    return { first, last };
+}
+
+ChordRest* outerChordRest(const Measure* measure, const ChordRest* near, bool isLast)
+{
+    if (enabled()) {
+        for (const Segment* s = isLast ? measure->last(SegmentType::ChordRest) : measure->first(SegmentType::ChordRest); s;
+             s = isLast ? s->prev(SegmentType::ChordRest) : s->next(SegmentType::ChordRest)) {
+            if (ChordRest* cr = closest(s, near->staffIdx(), near)) {
+                return cr;
+            }
+        }
+    }
+    return isLast ? measure->lastChordRest(near->track()) : measure->firstChordRest(near->track());
+}
+
+void updateSlurs(Score* score, const Fraction& from, const Fraction& to)
+{
+    auto isSeen = [score](const EngravingItem* stored, const Fraction& tick, track_idx_t track) {
+        const Segment* segment = score->tick2segment(tick, true, SegmentType::ChordRest);
+        const ChordRest* cr = segment ? segment->cr(track) : nullptr;
+        if (stored && stored->isChord() && toChord(stored)->isGrace()) {
+            return cr && stored->parentItem() == cr;
+        }
+        return cr && !(cr->isRest() && toRest(cr)->isGap());
+    };
+
+    std::vector<Slur*> slurs;
+    for (const auto& interval : score->spannerMap().findOverlapping(from.ticks(), to.ticks())) {
+        if (interval.value->isSlur() && appliesTo(score, interval.value->staffIdx(), interval.value->tick())) {
+            slurs.push_back(toSlur(interval.value));
+        }
+    }
+    for (Slur* slur : slurs) {
+        const bool startIsSeen = isSeen(slur->startElement(), slur->tick(), slur->track());
+        if (startIsSeen && isSeen(slur->endElement(), slur->tick2(), slur->effectiveTrack2())) {
+            continue;
+        }
+        ChordRest* start = startIsSeen ? slur->startCR() : nullptr;
+        ChordRest* end = nullptr;
+        for (Segment* s = start ? score->tick2leftSegment(slur->tick2(), false, SegmentType::ChordRest) : nullptr;
+             s && !end && s->tick() > slur->tick(); s = s->prev1(SegmentType::ChordRest)) {
+            end = closest(s, track2staff(slur->effectiveTrack2()), start);
+        }
+        if (!end) {
+            score->undoRemoveElement(slur);
+            continue;
+        }
+        for (EngravingObject* e : slur->linkList()) {
+            Spanner* s = toSpanner(e);
+            score->undoStack()->pushWithoutPerforming(new ChangeStartEndSpanner(s, s->startElement(), s->endElement()));
+        }
+        slur->undoChangeProperty(Pid::SPANNER_TICKS, end->tick() - slur->tick());
+        const int diff = int(end->track()) - int(slur->track());
+        for (EngravingObject* e : slur->linkList()) {
+            Spanner* s = toSpanner(e);
+            s->undoChangeProperty(Pid::SPANNER_TRACK2, track_idx_t(int(s->track()) + diff));
+        }
+        slur->undoChangeStartEndElements(start, end);
+    }
+}
+
+const Segment* nextStart(const Segment* segment)
+{
+    const Segment* next = segment->next();
+    if (!enabled()) {
+        return next;
+    }
+    const Score* score = segment->score();
+    auto somethingStarts = [score](const Segment* s) {
+        for (staff_idx_t staffIdx = 0; s->isChordRestType() && staffIdx < score->nstaves(); ++staffIdx) {
+            if (closest(s, staffIdx, nullptr)) {
+                return true;
+            }
+        }
+        return s->tick() == s->measure()->endTick();
+    };
+    while (next && (next->tick() == segment->tick() || !somethingStarts(next))) {
+        next = next->next();
+    }
+    return next;
+}
+
+size_t collisionGroup(const Spanner* spanner)
+{
+    if (!enabled()) {
+        return 0;
+    }
+    const bool isSostenuto = spanner->isPedal() && toPedal(spanner)->isSostenuto();
+    return spanner->staffIdx() * 2 + (isSostenuto ? 1 : 0);
+}
+
+track_idx_t trackForLine(const Spanner* line, const Segment* start, staff_idx_t staffIdx)
+{
+    if (line->isTrill() && start && start->isChordRestType() && appliesTo(start->score(), staffIdx, start->tick())) {
+        if (const ChordRest* cr = closest(start, staffIdx, nullptr)) {
+            return cr->track();
+        }
+    }
+    return staff2track(staffIdx);
+}
+
+bool isTrilled(const Spanner* trill, const Chord* chord)
+{
+    const EngravingItem* start = trill->startElement();
+    if (!enabled() || !start || !start->isChord() || start == chord) {
+        return true;
+    }
+    return chord->tick() >= toChord(start)->endTick();
+}
+
+void spanWholeStaff(Arpeggio* arpeggio)
+{
+    Chord* chord = arpeggio->chord();
+    Score* score = chord->score();
+    Chord* first = nullptr;
+    const Chord* last = nullptr;
+    for (track_idx_t track = staff2track(chord->staffIdx()); track < staff2track(chord->staffIdx() + 1); ++track) {
+        EngravingItem* e = chord->segment()->element(track);
+        if (!e || !e->isChord()) {
+            continue;
+        }
+        if (toChord(e)->arpeggio() && arpeggio->isArpeggio()) {
+            score->undoRemoveElement(toChord(e)->arpeggio());
+        }
+        first = first ? first : toChord(e);
+        last = toChord(e);
+    }
+    arpeggio->setTrack(first->track());
+    arpeggio->setParent(first);
+    arpeggio->setSpan(int(last->track() - first->track()) + 1);
+}
+
+const Arpeggio* arpeggioOf(const Chord* chord)
+{
+    if (chord->arpeggio() || !enabled() || chord->isGrace()) {
+        return chord->arpeggio();
+    }
+    return chord->spanArpeggio() && chord->spanArpeggio()->isArpeggio() ? chord->spanArpeggio() : nullptr;
+}
+
+Chord* secondChordForTremolo(Chord* first)
+{
+    Score* score = first->score();
+    Chord* second = nullptr;
+    if (first->tuplet()) {
+        // The notes of a tuplet stay in its layer
+        for (const Segment* s = first->segment()->next(SegmentType::ChordRest); s && !second; s = s->next(SegmentType::ChordRest)) {
+            ChordRest* cr = s->cr(first->track());
+            if (cr) {
+                return cr->isChord() && cr->ticks() == first->ticks() ? toChord(cr) : nullptr;
+            }
+        }
+        return nullptr;
+    }
+
+    const Segment* segment = first->measure()->findSegment(SegmentType::ChordRest, first->endTick());
+    second = segment ? chordOfLength(segment, first->staffIdx(), first->ticks()) : nullptr;
+    if (!second || second->tuplet() || second->track() == first->track()) {
+        return second && !second->tuplet() ? second : nullptr;
+    }
+
+    // One layer has to hold both
+    const track_idx_t strack = staff2track(first->staffIdx());
+    for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+        if (isFree(score, track, first->tick(), second->endTick(), { first, second })) {
+            moveToLayer(first, track);
+            moveToLayer(second, track);
+            return second;
+        }
+    }
+    return nullptr;
 }
 
 void setInputTick(InputState& is, const Score* score, const Fraction& tick)
@@ -714,18 +1053,109 @@ EngravingItem* neighbour(EngravingItem* item, bool up)
 //   Rests
 //---------------------------------------------------------
 
-void updateRests(Score* score)
+static void fillTuplet(Tuplet* tuplet, const Fraction& from, const Fraction& to)
+{
+    Fraction ratio = tuplet->ratio();
+    for (const Tuplet* t = tuplet->tuplet(); t; t = t->tuplet()) {
+        ratio *= t->ratio();
+    }
+    Fraction tick = from;
+    for (const TDuration& duration : toDurationList(((to - from) * ratio).reduced(), true)) {
+        Segment* segment = tuplet->measure()->getSegment(SegmentType::ChordRest, tick);
+        if (segment->element(tuplet->track())) {
+            return;
+        }
+        Rest* rest = Factory::createRest(segment);
+        rest->setDurationType(duration);
+        rest->setTicks(duration.fraction());
+        rest->setTrack(tuplet->track());
+        rest->setGap(true);
+        segment->add(rest);
+        tuplet->add(rest);
+        tick += duration.fraction() / ratio;
+    }
+}
+
+//! The rests of a tuplet that do not show are not saved
+static void completeTuplet(Tuplet* tuplet)
+{
+    tuplet->sortElements();
+    const std::vector<DurationElement*> elements = tuplet->elements();
+    Fraction tick = tuplet->tick();
+    for (DurationElement* e : elements) {
+        if (e->tick() > tick) {
+            fillTuplet(tuplet, tick, e->tick());
+        }
+        if (e->isTuplet()) {
+            completeTuplet(toTuplet(e));
+        }
+        tick = std::max(tick, e->tick() + e->actualTicks());
+    }
+    const Fraction end = tuplet->tick() + tuplet->actualTicks();
+    if (tick < end) {
+        fillTuplet(tuplet, tick, end);
+    }
+    tuplet->sortElements();
+}
+
+static void completeTuplets(const Measure* measure, staff_idx_t staffIdx)
+{
+    std::set<Tuplet*> tuplets;
+    for (const Segment* s = measure->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+        for (track_idx_t track = staff2track(staffIdx); track < staff2track(staffIdx + 1); ++track) {
+            if (const ChordRest* cr = s->cr(track)) {
+                if (Tuplet* tuplet = cr->topTuplet()) {
+                    tuplets.insert(tuplet);
+                }
+            }
+        }
+    }
+    for (Tuplet* tuplet : tuplets) {
+        completeTuplet(tuplet);
+    }
+}
+
+//! Reading leaves places in the bar where nothing is. It also puts a text at a place of its own when the notes that
+//! start there are in a layer that is read later.
+static void tidySegments(Measure* measure)
+{
+    for (Segment* s = measure->first(); s;) {
+        Segment* next = s->next();
+        Segment* notes = s->isTimeTickType() ? measure->findSegment(SegmentType::ChordRest, s->tick()) : nullptr;
+        if (notes) {
+            const std::vector<EngravingItem*> annotations = s->annotations();
+            for (EngravingItem* item : annotations) {
+                s->removeAnnotation(item);
+                item->setParent(notes);
+                notes->add(item);
+            }
+        } else if (s->isChordRestType() && s->empty()) {
+            measure->score()->undoRemoveElement(s);
+        }
+        s = next;
+    }
+}
+
+void prepareAfterReading(MasterScore* score)
 {
     if (!enabled()) {
         return;
     }
+    const ScoreLoad loading; // changes made while loading are not in the undo history
     for (Measure* m = score->firstMeasure(); m; m = m->nextMeasure()) {
         for (staff_idx_t staffIdx = 0; staffIdx < score->nstaves(); ++staffIdx) {
             if (appliesTo(score, staffIdx, m->tick())) {
+                completeTuplets(m, staffIdx);
                 updateRests(m, staffIdx);
             }
         }
     }
+    for (Score* s : score->scoreList()) {
+        for (Measure* m = s->firstMeasure(); m; m = m->nextMeasure()) {
+            tidySegments(m);
+        }
+    }
+    updateSlurs(score, Fraction(0, 1), score->endTick());
 }
 
 void updateRests(Measure* measure, staff_idx_t staffIdx)

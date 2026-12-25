@@ -32,7 +32,9 @@
 #include "barline.h"
 #include "chord.h"
 #include "dynamic.h"
+#include "hiddenlayers.h"
 #include "measure.h"
+#include "navigate.h"
 #include "note.h"
 #include "page.h"
 #include "part.h"
@@ -1142,7 +1144,14 @@ Note* SLine::guessFinalNote(Note* startNote)
     Part* part = chord->part();
 
     Chord* target = nullptr;
-    if (segm->element(chordTrack) && segm->element(chordTrack)->isChord()) {
+    ChordRestNavigateOptions options;
+    options.skipGrace = true;
+    options.anyLayer = true;
+    options.afterEnd = true;
+    ChordRest* next = hiddenlayers::enabled() ? nextChordRest(chord, options) : nullptr;
+    if (next && next->isChord()) {
+        target = toChord(next);
+    } else if (segm->element(chordTrack) && segm->element(chordTrack)->isChord()) {
         target = toChord(segm->element(chordTrack));
     } else {
         for (EngravingItem* currChord : segm->elist()) {

@@ -25,14 +25,19 @@
 #include "../types/types.h"
 
 namespace mu::engraving {
+class Arpeggio;
 class Beam;
 class Chord;
 class ChordRest;
 class EngravingItem;
 class InputState;
+class MasterScore;
 class Measure;
+class Note;
 class Score;
 class Segment;
+class Selection;
+class Spanner;
 
 //! Hidden layers: the user never sees, picks or manages voices (SPEC.md, section 3).
 //!
@@ -93,6 +98,48 @@ bool isTupletTick(const Measure* measure, const Fraction& tick);
 //! The track a new note goes to, or nidx if all layers are taken
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks);
 
+//! Before a note is made longer: puts it in a layer where nothing is in its way, so that the notes it reaches stay.
+//! False when all layers are taken.
+bool makeRoomToLengthen(Chord* chord, const Fraction& ticks);
+
+//! Makes notes last until the next note on the staff. Returns the notes added after a barline or for a part of a chord.
+std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& notes);
+
+// --- Markings ---
+
+//! The first and last chords of a range on this staff, whatever layers they are in: where a slur over the range goes
+std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffIdx);
+
+//! The first or last note or rest that is seen in a measure on the staff of this one: for slurs that go on over a repeat
+ChordRest* outerChordRest(const Measure* measure, const ChordRest* near, bool isLast);
+
+//! After a change between these times: slurs whose last note is gone, and with it its place in the bar, end at the last
+//! note or rest that is seen before it. Undoable.
+void updateSlurs(Score* score, const Fraction& from, const Fraction& to);
+
+//! In playback, an accent like sfz ends where the next note or rest starts in the bar. Not at gap rests or at places
+//! that only a line or text is attached to: those are not saved. Otherwise the end of the bar.
+const Segment* nextStart(const Segment* segment);
+
+//! In playback, a line ends where another of its kind starts. That goes for lines of the same group only: lines on the
+//! two staves do not end each other, and neither do the sustain and the sostenuto pedal.
+size_t collisionGroup(const Spanner* spanner);
+
+//! Where a line that is added to a staff goes. A trill line belongs to a note: the highest one that starts there.
+track_idx_t trackForLine(const Spanner* line, const Segment* start, staff_idx_t staffIdx);
+
+//! Whether a trill line is played on this chord: not on notes that are held while its first note is trilled
+bool isTrilled(const Spanner* trill, const Chord* chord);
+
+//! For an arpeggio that is about to be added: it covers all notes that start together on the staff. Undoable.
+void spanWholeStaff(Arpeggio* arpeggio);
+
+//! The arpeggio a chord is played with. With hidden layers this can be one that starts in another chord.
+const Arpeggio* arpeggioOf(const Chord* chord);
+
+//! The second chord for a two-note tremolo, put in the same layer as the first. Undoable. nullptr if there is none.
+Chord* secondChordForTremolo(Chord* first);
+
 //! Puts the input cursor at a time, also when nothing starts there yet
 void setInputTick(InputState& is, const Score* score, const Fraction& tick);
 //! Before something is entered: gives the place of the cursor a segment
@@ -113,7 +160,7 @@ EngravingItem* neighbour(EngravingItem* item, bool up);
 
 //! Makes the rests of one staff follow the rule: a rest shows only where no note is sounding. Undoable.
 void updateRests(Measure* measure, staff_idx_t staffIdx);
-//! The whole score, for scores that were not made in Chromaforte
-void updateRests(Score* score);
+//! After a file is read: the whole score, also when it was not made in Chromaforte. Not undoable.
+void prepareAfterReading(MasterScore* score);
 }
 }

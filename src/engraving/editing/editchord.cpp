@@ -274,7 +274,7 @@ void EditChord::doRemoveAllNoteParentheses(Chord* chord, Parenthesis* leftParen)
 }
 
 //---------------------------------------------------------
-//   ChangeChordStaffMove
+//   ChangeRestGap
 //---------------------------------------------------------
 
 void ChangeRestGap::flip(EditData*)
@@ -284,6 +284,45 @@ void ChangeRestGap::flip(EditData*)
     m_rest->triggerLayout();
     m_gap = gap;
 }
+
+//---------------------------------------------------------
+//   ChangeChordLayer
+//---------------------------------------------------------
+
+void ChangeChordLayer::flip(EditData*)
+{
+    Segment* segment = m_chord->segment();
+    const track_idx_t oldTrack = m_chord->track();
+    const int tick = m_chord->tick().ticks();
+
+    // Slurs and the like find their notes by time and track
+    for (const auto& interval : m_chord->score()->spannerMap().findOverlapping(tick, tick)) {
+        Spanner* spanner = interval.value;
+        if (spanner->startElement() == m_chord) {
+            spanner->setTrack(m_track);
+        }
+        if (spanner->endElement() == m_chord) {
+            spanner->setTrack2(m_track);
+        }
+    }
+    for (EngravingItem* annotation : segment->annotations()) {
+        if (annotation->isFermata() && annotation->track() == oldTrack) {
+            annotation->setTrack(m_track);
+        }
+    }
+
+    segment->setElement(oldTrack, nullptr);
+    m_chord->setTrack(m_track);
+    segment->setElement(m_track, m_chord);
+    segment->measure()->checkMultiVoices(m_chord->staffIdx());
+    m_chord->triggerLayout();
+
+    m_track = oldTrack;
+}
+
+//---------------------------------------------------------
+//   ChangeChordStaffMove
+//---------------------------------------------------------
 
 void ChangeChordStaffMove::flip(EditData*)
 {

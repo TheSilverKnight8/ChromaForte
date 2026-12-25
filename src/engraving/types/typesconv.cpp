@@ -2119,6 +2119,9 @@ static const std::vector<Item<PlayingTechniqueType> > PLAY_TECH_TYPES = {
     { PlayingTechniqueType::HandbellsDamp, "handbells_damp", muse::TranslatableString("engraving/playtechtype", "Damp") },
     { PlayingTechniqueType::HandbellsLV, "handbells_lv", muse::TranslatableString("engraving/playtechtype", "Let vibrate") },
     { PlayingTechniqueType::HandbellsR, "handbells_r", muse::TranslatableString("engraving/playtechtype", "Ring") },
+    // Piano
+    { PlayingTechniqueType::UnaCorda, "una_corda", muse::TranslatableString("engraving/playtechtype", "Una corda") },
+    { PlayingTechniqueType::TreCorde, "tre_corde", muse::TranslatableString("engraving/playtechtype", "Tre corde") },
 };
 
 const muse::TranslatableString& TConv::userName(PlayingTechniqueType v)

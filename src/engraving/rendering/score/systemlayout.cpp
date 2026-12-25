@@ -1689,9 +1689,9 @@ void SystemLayout::createSkylines(const ElementsToLayout& elementsToLayout, Layo
                                 if (arp) {
                                     RectF staffBbox = ss->bbox();
                                     RectF arpBbox = arp->ldata()->bbox().translated(e->pos() + p + offset);
-                                    if (chord->track() == arp->track()) {
+                                    if (chord == arp->topChord()) {
                                         staffBbox.setTop(arpBbox.top());
-                                    } else if (chord->track() == arp->endTrack()) {
+                                    } else if (chord == arp->bottomChord()) {
                                         staffBbox.setBottom(arpBbox.bottom());
                                     }
                                     shape.add(arpBbox & staffBbox, arp);

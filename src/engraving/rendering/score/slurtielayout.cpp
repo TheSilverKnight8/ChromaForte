@@ -31,6 +31,7 @@
 #include "dom/stafftype.h"
 #include "dom/ledgerline.h"
 #include "dom/note.h"
+#include "dom/hiddenlayers.h"
 #include "dom/hook.h"
 #include "dom/stem.h"
 #include "dom/tremolotwochord.h"
@@ -2618,7 +2619,12 @@ void SlurTieLayout::computeUp(Slur* slur, LayoutContext& ctx)
         }
         if (multipleVoices) {
             // slurs go on the stem side
-            if (chordRest1->voice() > 0 || chordRest2->voice() > 0) {
+            if (hiddenlayers::enabled()) {
+                const hiddenlayers::Side side1 = chord1 && !chord1->isGrace() ? hiddenlayers::side(chord1) : hiddenlayers::Side::NONE;
+                const hiddenlayers::Side side2 = chord2 && !chord2->isGrace() ? hiddenlayers::side(chord2) : hiddenlayers::Side::NONE;
+                const hiddenlayers::Side side = side1 != hiddenlayers::Side::NONE ? side1 : side2;
+                slur->setUp(side != hiddenlayers::Side::DOWN);
+            } else if (chordRest1->voice() > 0 || chordRest2->voice() > 0) {
                 slur->setUp(false);
             } else {
                 slur->setUp(true);

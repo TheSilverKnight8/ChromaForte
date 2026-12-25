@@ -40,6 +40,7 @@
 #include "drumset.h"
 #include "factory.h"
 #include "guitarbend.h"
+#include "hiddenlayers.h"
 #include "hook.h"
 #include "key.h"
 #include "ledgerline.h"
@@ -659,6 +660,9 @@ void Chord::add(EngravingItem* e)
         break;
     case ElementType::ARPEGGIO:
         m_arpeggio = toArpeggio(e);
+        if (hiddenlayers::enabled()) {
+            m_arpeggio->markChords(true);
+        }
         break;
     case ElementType::CHORD_BRACKET:
         addEl(e);
@@ -763,6 +767,9 @@ void Chord::remove(EngravingItem* e)
     break;
 
     case ElementType::ARPEGGIO:
+        if (hiddenlayers::enabled()) {
+            toArpeggio(e)->markChords(false);
+        }
         if (m_spanArpeggio == m_arpeggio) {
             m_spanArpeggio = nullptr;
         }
@@ -1548,6 +1555,11 @@ EngravingItem* Chord::drop(EditData& data)
     case ElementType::TREMOLO_TWOCHORD:
     {
         TremoloTwoChord* t = item_cast<TremoloTwoChord*>(e);
+        if (hiddenlayers::appliesTo(score(), staffIdx(), tick()) && !hiddenlayers::secondChordForTremolo(this)) {
+            LOGD("no matching chord for second note of tremolo found");
+            delete e;
+            return 0;
+        }
         Segment* s = segment()->next();
         while (s) {
             if (s->element(track()) && s->element(track())->isChord()) {
@@ -1590,6 +1602,9 @@ EngravingItem* Chord::drop(EditData& data)
         }
         a->setTrack(track());
         a->setParent(this);
+        if (hiddenlayers::appliesTo(score(), staffIdx(), tick()) && !isGrace()) {
+            hiddenlayers::spanWholeStaff(a);
+        }
         score()->undoAddElement(a);
     }
         return e;

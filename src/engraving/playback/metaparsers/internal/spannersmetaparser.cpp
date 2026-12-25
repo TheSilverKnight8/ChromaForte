@@ -62,6 +62,9 @@ void SpannersMetaParser::doParse(const EngravingItem* item, const RenderingConte
     if (!spanner->playSpanner()) {
         return;
     }
+    if (spanner->isPedal() && toPedal(spanner)->isSostenuto()) {
+        return; // it holds single notes, see PlaybackModel::applySostenutoPedals
+    }
 
     const int overallDurationTicks = SpannerFilter::spannerActualDurationTicks(spanner, spannerCtx.nominalDurationTicks);
 

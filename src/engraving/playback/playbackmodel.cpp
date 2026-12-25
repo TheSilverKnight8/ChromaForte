@@ -24,18 +24,25 @@
 
 #include <limits>
 
+#include "dom/dynamic.h"
 #include "dom/fret.h"
 #include "dom/harmony.h"
+#include "dom/hiddenlayers.h"
 #include "dom/instrument.h"
 #include "dom/masterscore.h"
 #include "dom/measure.h"
 #include "dom/measurerepeat.h"
 #include "dom/part.h"
+#include "dom/pedal.h"
 #include "dom/staff.h"
 #include "dom/repeatlist.h"
 #include "dom/segment.h"
 #include "dom/tie.h"
 #include "dom/tremolotwochord.h"
+
+#include "utils/expressionutils.h"
+#include "utils/arrangementutils.h"
+#include "utils/pitchutils.h"
 #include "editing/undo.h"
 
 #include "defer.h"
@@ -402,6 +409,7 @@ void PlaybackModel::update(const int tickFrom, const int tickTo, const track_idx
     updateSetupData();
     updateContext(trackFrom, trackTo);
     updateEvents(tickFrom, tickTo, trackFrom, trackTo, trackChanges);
+    applySostenutoPedals(trackFrom, trackTo);
 }
 
 void PlaybackModel::updateSetupData()
@@ -670,6 +678,132 @@ void PlaybackModel::updateEvents(const int tickFrom, const int tickTo, const tra
     }
 }
 
+static bool isPlayableSostenuto(const Spanner* spanner)
+{
+    return spanner->isPedal() && spanner->playSpanner() && spanner->staff() && spanner->staff()->isPrimaryStaff()
+           && toPedal(spanner)->isSostenuto();
+}
+
+bool PlaybackModel::isNearSostenutoPedal(const ScoreChanges& changes) const
+{
+    if (!changes.isValidBoundary()) {
+        return false;
+    }
+    // A note can be held into the bar where the pedal starts, so from the bar of the change to the end of it
+    const Measure* first = m_score->tick2measure(Fraction::fromTicks(changes.tickFrom));
+    const Measure* last = m_score->tick2measure(Fraction::fromTicks(changes.tickTo));
+    const int from = first ? first->tick().ticks() : changes.tickFrom;
+    const int to = last ? last->endTick().ticks() : changes.tickTo;
+    for (const auto& interval : m_score->spannerMap().findOverlapping(from, to)) {
+        if (isPlayableSostenuto(interval.value)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+//! The sostenuto pedal holds the notes that are down when it is pressed, and no others. The held notes simply get longer:
+//! this way it works with every synthesizer. A key that was held and is struck again also sounds until the pedal goes up.
+bool PlaybackModel::isNearAccent(const ScoreChanges& changes) const
+{
+    if (!hiddenlayers::enabled() || !changes.isValidBoundary()) {
+        return false;
+    }
+    // It ends where the next note starts, and a hairpin can go on from the level after it
+    for (const Measure* m = m_score->tick2measure(Fraction::fromTicks(changes.tickFrom)); m && m->tick().ticks() <= changes.tickTo;
+         m = m->nextMeasure()) {
+        for (const Segment* s = m->first(); s; s = s->next()) {
+            for (const EngravingItem* item : s->annotations()) {
+                if (item->isDynamic() && isSingleNoteDynamicType(toDynamic(item)->dynamicType())) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+void PlaybackModel::applySostenutoPedals(const track_idx_t trackFrom, const track_idx_t trackTo)
+{
+    for (const auto& pair : m_score->spannerMap().map()) {
+        const Spanner* pedal = pair.second;
+        if (!isPlayableSostenuto(pedal)) {
+            continue;
+        }
+        const Part* part = pedal->part();
+        if (part->endTrack() <= trackFrom || part->startTrack() >= trackTo) {
+            continue;
+        }
+
+        const Fraction pedalTick = pedal->tick();
+        const Measure* measure = m_score->tick2measure(pedalTick);
+        auto dataIt = m_playbackDataMap.find(idKey(part->id(), part->instrumentId(pedalTick)));
+        if (!measure || dataIt == m_playbackDataMap.end()) {
+            continue;
+        }
+
+        // The keys that are down: true when they are struck together with the pedal
+        std::map<pitch_level_t, bool> keys;
+        for (const Segment* segment = measure->first(SegmentType::ChordRest); segment && segment->tick() <= pedalTick;
+             segment = segment->next(SegmentType::ChordRest)) {
+            for (track_idx_t track = part->startTrack(); track < part->endTrack(); ++track) {
+                const EngravingItem* item = segment->element(track);
+                if (!item || !item->isChord() || toChord(item)->endTick() <= pedalTick) {
+                    continue;
+                }
+                for (const Note* note : toChord(item)->notes()) {
+                    keys[notePitchLevel(note->playingTpc(), note->playingOctave(), note->playingTuning())] |= segment->tick() == pedalTick;
+                }
+            }
+        }
+
+        for (const RepeatSegment* repeat : repeatList()) {
+            if (pedalTick.ticks() < repeat->tick || pedalTick.ticks() >= repeat->endTick()) {
+                continue;
+            }
+            const int offset = repeat->utick - repeat->tick;
+            const timestamp_t down = timestampFromTicks(m_score, pedalTick.ticks() + offset);
+            const timestamp_t up = timestampFromTicks(m_score, std::min(pedal->tick2().ticks(), repeat->endTick()) + offset);
+
+            std::map<pitch_level_t, std::multimap<timestamp_t, mpe::NoteEvent*> > strikes;
+            for (auto& [time, events] : dataIt->second.originEvents) {
+                if (time >= up) {
+                    break;
+                }
+                for (PlaybackEvent& event : events) {
+                    mpe::NoteEvent* note = std::get_if<mpe::NoteEvent>(&event);
+                    if (!note || !muse::contains(keys, note->pitchCtx().nominalPitchLevel)) {
+                        continue;
+                    }
+                    const timestamp_t start = note->arrangementCtx().actualTimestamp;
+                    if (start < up && start + note->arrangementCtx().actualDuration > down) {
+                        strikes[note->pitchCtx().nominalPitchLevel].emplace(start, note);
+                    }
+                }
+            }
+
+            for (auto& [pitch, notes] : strikes) {
+                if (!keys[pitch] && notes.begin()->first > down) {
+                    continue; // written as held, but it was short and is over already
+                }
+                for (auto it = notes.begin(); it != notes.end(); ++it) {
+                    const auto next = notes.upper_bound(it->first);
+                    const timestamp_t end = next == notes.end() ? up : next->first;
+                    ArrangementContext arrangement = it->second->arrangementCtx();
+                    const duration_t more = end - arrangement.actualTimestamp - arrangement.actualDuration;
+                    if (more <= 0) {
+                        continue;
+                    }
+                    arrangement.actualDuration += more;
+                    arrangement.nominalDuration = std::max(arrangement.nominalDuration, end - arrangement.nominalTimestamp);
+                    *it->second = mpe::NoteEvent(std::move(arrangement), PitchContext(it->second->pitchCtx()),
+                                            ExpressionContext(it->second->expressionCtx()));
+                }
+            }
+        }
+    }
+}
+
 void PlaybackModel::reloadMetronomeEvents()
 {
     TRACEFUNC;
@@ -712,12 +846,20 @@ bool PlaybackModel::hasToReloadTracks(const ScoreChanges& changes) const
         ElementType::GUITAR_BEND,
         ElementType::GUITAR_BEND_SEGMENT,
         ElementType::BREATH,
+        ElementType::PEDAL,
+        ElementType::PEDAL_SEGMENT,
+        ElementType::SLUR, // also when only its end moves: the notes it no longer covers change too
+        ElementType::SLUR_SEGMENT,
     };
 
     for (const ElementType type : changes.changedTypes) {
         if (muse::contains(REQUIRED_TYPES, type)) {
             return true;
         }
+    }
+
+    if (isNearSostenutoPedal(changes) || isNearAccent(changes)) {
+        return true;
     }
 
     if (changes.isValidBoundary()) {
@@ -1096,6 +1238,18 @@ PlaybackModel::TickBoundaries PlaybackModel::tickBoundaries(const ScoreChanges& 
             applyTieTickBoundaries(toTie(item), result);
         }
 
+        // An arpeggio strikes tied notes again, also in the other chords that start here, on both staves
+        const Segment* segment = hiddenlayers::enabled() && item->part()
+                                 ? m_score->tick2segment(item->tick(), true, SegmentType::ChordRest) : nullptr;
+        for (track_idx_t track = item->part() ? item->part()->startTrack() : 0; segment && track < item->part()->endTrack(); ++track) {
+            const ChordRest* cr = segment->cr(track);
+            if (cr && cr->isChord()) {
+                for (const Note* note : toChord(cr)->notes()) {
+                    applyTiedNotesTickBoundaries(note, result);
+                }
+            }
+        }
+
         const EngravingItem* parent = item->parentItem();
         if (!parent) {
             continue;
@@ -1115,6 +1269,17 @@ PlaybackModel::TickBoundaries PlaybackModel::tickBoundaries(const ScoreChanges& 
             }
         } else if (parent->isNote()) {
             applyTiedNotesTickBoundaries(toNote(parent), result);
+        }
+    }
+
+    // A change can start in the middle of a segment, when what it started at is gone. That segment is rendered again as
+    // a whole, so its events have to be removed as a whole.
+    if (const Measure* measure = m_score->tick2measure(Fraction::fromTicks(result.tickFrom))) {
+        const int tickFrom = result.tickFrom;
+        for (const Segment* s = measure->first(); s && s->tick().ticks() < tickFrom; s = s->next()) {
+            if ((s->isChordRestType() || s->isTimeTickType()) && (s->tick() + s->ticks()).ticks() > tickFrom) {
+                result.tickFrom = std::min(result.tickFrom, s->tick().ticks());
+            }
         }
     }
 

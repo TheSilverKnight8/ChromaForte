@@ -82,6 +82,7 @@ static const ElementStyle pedalStyle {
 
 const String Pedal::PEDAL_SYMBOL = u"<sym>keyboardPedalPed</sym>";
 const String Pedal::STAR_SYMBOL = u"<sym>keyboardPedalUp</sym>";
+const String Pedal::SOSTENUTO_SYMBOL = u"<sym>keyboardPedalSost</sym>";
 
 PedalSegment::PedalSegment(Pedal* sp, System* parent)
     : TextLineBaseSegment(ElementType::PEDAL_SEGMENT, sp, parent, ElementFlag::MOVABLE | ElementFlag::ON_STAFF)
@@ -225,6 +226,34 @@ bool Pedal::setProperty(Pid propertyId, const PropertyValue& v)
 
     triggerLayout();
     return true;
+}
+
+bool Pedal::isSostenuto() const
+{
+    const String text = beginText();
+    if (text.contains(SOSTENUTO_SYMBOL) || text.contains(u"<sym>keyboardPedalS</sym>")) {
+        return true;
+    }
+    // Typed as text: "sost. ped." and the like, also in italics
+    String plain;
+    bool isTag = false;
+    for (size_t i = 0; i < text.size(); ++i) {
+        const Char c = text.at(i);
+        if (c == u'<' || c == u'>') {
+            isTag = c == u'<';
+        } else if (!isTag) {
+            plain += c;
+        }
+    }
+    return plain.trimmed().toLower().startsWith(u"sost");
+}
+
+void Pedal::setSostenutoText()
+{
+    setBeginText(SOSTENUTO_SYMBOL);
+    setPropertyFlags(Pid::BEGIN_TEXT, PropertyFlags::UNSTYLED);
+    setContinueText(u"<sym>keyboardPedalParensLeft</sym>" + SOSTENUTO_SYMBOL + u"<sym>keyboardPedalParensRight</sym>");
+    setPropertyFlags(Pid::CONTINUE_TEXT, PropertyFlags::UNSTYLED);
 }
 
 Pedal* Pedal::findNextInStaff() const

@@ -47,7 +47,9 @@ static bool isSubdivided(const ChordRest* chord, int swingUnit)
         return false;
     }
 
-    const ChordRest* prev = prevChordRest(chord);
+    ChordRestNavigateOptions options;
+    options.anyLayer = true;
+    const ChordRest* prev = prevChordRest(chord, options);
     if (chord->actualTicks().ticks() < swingUnit || (prev && prev->actualTicks().ticks() < swingUnit)) {
         return true;
     }
@@ -75,7 +77,10 @@ void Swing::swingAdjustParams(const Chord* chord, const SwingParameters& params,
 
     int endTick = startTick + ticksDuration;
     if (endTick % swingBeat == params.swingUnit) {
-        const ChordRest* ncr = nextChordRest(chord);
+        ChordRestNavigateOptions options;
+        options.anyLayer = true;
+        options.afterEnd = true;
+        const ChordRest* ncr = nextChordRest(chord, options);
 
         if (!isSubdivided(ncr, params.swingUnit)) {
             gateTime = gateTime + (swingActualAdjust / 10);

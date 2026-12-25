@@ -34,6 +34,7 @@ struct ChordRestNavigateOptions {
     bool skipMeasureRepeatRests = true;
     bool disableOverRepeats = false;
     bool anyLayer = false; // hidden layers: the next thing that shows on the staff, whatever layer it is in
+    bool afterEnd = false; // hidden layers: only what starts when this note or rest is over, as the next one in a voice would
 };
 
 extern int pitch2y(int pitch, int enh, int clefOffset, int key, int& prefix, const char* tversatz);

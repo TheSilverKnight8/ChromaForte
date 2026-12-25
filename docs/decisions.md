@@ -8,8 +8,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 
 1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
-3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(built, waiting for Caleb to try it)**
-4. **Written markings** (SPEC 3.5).
+3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
+4. **Written markings** (SPEC 3.5). **(in progress)**
 5. **Sound** (SPEC 4).
 6. **Performance editor** (SPEC 5).
 7. **Piano roll** (SPEC 6).
@@ -31,6 +31,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Logo and themes | Caleb's own colors: cream `#faeeda`, navy `#002657` and red `#fc3f3f`. |
 | Stage 3: typing a letter where a note already starts | It replaces the note if the length is the same. A different length goes in alongside. |
 | Stage 3: rests in scores made in MuseScore | They follow the rest rule as soon as the score opens. The file only changes when it is saved. |
+| Stage 3 | Approved: "Merge Stage 3 and start Stage 4." |
+| Making a selected note longer, up to the next note | The next note stays and the two overlap. |
+| Stage 4: crescendo and diminuendo hairpins | Same as dynamics: one staff by default, with the option to apply them to both. |
+| Stage 4: una corda, tre corde and the sostenuto pedal | Added to the Keyboard palette, and they play back. Una corda is a softer version of the normal sound. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -99,7 +103,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -182,8 +186,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 
 ### Voices taken off the screen (SPEC 3.1)
 
-The voice buttons, the Voices menu, their shortcuts, the voice numbers in the status bar, the voice section of the selection filter, "Same voice" in the selection dialogs, and the voice choices in the preferences and the parts are gone. For dynamics, the four voice buttons became "Both staves" and "This staff". The rest of the options for dynamics belong to Stage 4.
-
+The voice buttons, the Voices menu, their shortcuts, the voice numbers in the status bar, the voice section of the selection filter, "Same voice" in the selection dialogs, and the voice choices in the preferences and the parts are gone. For dynamics, the four voice buttons became "Both staves" and "This staff". 
 ### Fixes in MuseScore's own code
 
 The random typing test found these with hidden layers on.
@@ -194,7 +197,67 @@ The random typing test found these with hidden layers on.
 - Entering a note after a tuplet in the same layer could remove the tuplet's last rest (`Score::expandVoice`).
 - A note that ran over the end of a tuplet, or was split into tied notes inside one, could lose its place in the tuplet (`Score::makeGap`, `Score::setNoteRest`).
 
+## Claude Code's calls in Stage 4 (revisable)
+
+### Dynamics and hairpins (SPEC 3.5)
+
+| Item | Choice |
+| --- | --- |
+| A new dynamic or hairpin | Belongs to the staff it is put on, and changes every note there whatever its layer. "Both staves" in Properties applies it to both, and the reset arrow there goes back to "This staff". |
+| MuseScore's Ctrl key when adding a dynamic | It meant "this voice only", so it now does nothing special. |
+| Dynamics in files from MuseScore | They keep what they were set to, also "this voice only". |
+| A hairpin for both staves | Each staff starts from its own level. In MuseScore the second staff jumps to the level of the first. |
+| *sfz* and the like for both staves | The accent is on both, and then each staff goes on with its own level. |
+| *fz* | Plays like *sfz*. MuseScore leaves it silent. |
+
+### Pedals
+
+| Item | Choice |
+| --- | --- |
+| Una corda | One dynamic step softer on both staves, like from *p* to *pp*, until "tre corde". |
+| Sostenuto pedal | Holds the notes that are down when it starts, on both staves, until it ends. A held key that is struck again is held again. Notes that come later are not held. |
+| Which pedal lines are sostenuto | Those whose text is the "Sost." sign or starts with "sost". Lines from MuseScore files and MusicXML files with that text play this way too. |
+| In standard MuseScore | A sostenuto line looks the same but plays as the normal pedal, and una corda and tre corde are plain text. |
+| MIDI files | All three pedals are written as real pedal messages. |
+
+### Lines, slurs and arpeggios
+
+| Item | Choice |
+| --- | --- |
+| Slurs, glissandos, two-note tremolos and "extend to next note" | They go to the next note on the staff that starts when the first one is over, whatever its layer. |
+| A slur whose last note is deleted | It ends at the rest that takes the note's place, as in MuseScore. Where a longer note still sounds there is no rest, so it ends at the last note or rest before. |
+| Slurs and other lines at the same time on both staves | All of them play. MuseScore drops the first of two that overlap in one instrument. |
+| Sustain pedal lines on both staves | The pedal is down as long as one of them says so. |
+| Trill line | Belongs to one note: the selected one, or the highest one that starts there. Notes held under it are not trilled. |
+| Accents such as *sfz* | Last until the next note or rest starts. |
+| A slur with several notes or measures selected | From the first note to the last. Over both staves, one slur for each. |
+| Hairpins, pedals and ottavas with a range selected | They cover the selected time on each staff. |
+| Arpeggio | Covers all notes that start together on the staff. Its handles take in the other staff. The notes roll one after the other, across both staves. |
+| An arpeggio's handle where two layers are out of order | It can take in two chords in one step. |
+| Slurs, fermatas and breath marks on overlapping notes | Above for the higher note, below for the lower one. |
+
+### Changing a note's length
+
+| Item | Choice |
+| --- | --- |
+| A note made longer | The notes after it stay (Caleb's answer). It never joins another chord by itself. |
+| A tied note made longer | The notes tied to it are the rest of the same note, so the new length takes their place, as in MuseScore. |
+| All 16 layers taken | The change is refused. |
+| A two-note tremolo on a note made longer | It is removed, because both notes of it have to be the same length. |
+
+### Fixes in MuseScore's own code
+
+The random marking test found these with hidden layers on. It adds, moves and deletes notes and every kind of marking on both staves. After each change it compares what plays with what a fresh load plays, and at the end with what plays after saving and opening.
+
+- Of two slurs at the same time on two staves, only one played (`SpannerMap::collectIntervals`).
+- After a slur changed, or a note was deleted next to an accent, a slur or a tied note, some notes kept their old length or loudness, or sounded twice, until the score was loaded again (`PlaybackModel`).
+- Opening a file could make an accent end too early or be missed by a hairpin (`hiddenlayers::prepareAfterReading`).
+- A tuplet with a rest that does not show could come back with wrong rests and beams (the same function).
+- A note in a tuplet could be made longer than the tuplet (`Score::splitGapToMeasureBoundaries`), or be put on top of a tuplet inside it (`Score::makeGap`).
+
 ## Known limits
 
-- Making a selected note longer only overwrites the next note when both are in the same hidden layer. What it should do is a question for Caleb.
+- An empty tuplet that is typed under a sounding note, and left empty, is not saved.
+- Four marks are silent, as in standard MuseScore: the articulations "stress" and "unstress", and the ornaments "slide" and "mordent with upper prefix". Only the first two are in the default palettes. What they should sound like is a question for Caleb.
+- Making a note longer inside a tuplet still overwrites the notes after it in that tuplet, as in MuseScore.
 - The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.

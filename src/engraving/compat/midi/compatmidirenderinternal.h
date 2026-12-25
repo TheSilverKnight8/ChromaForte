@@ -186,6 +186,7 @@ private:
     void renderStaff(EventsHolder& events, const Staff* sctx, PitchWheelRenderer& pitchWheelRenderer);
 
     void renderSpanners(EventsHolder& events, PitchWheelRenderer& pitchWheelRenderer);
+    void renderSoftPedal(EventsHolder& events);
     void doRenderSpanners(EventsHolder& events, Spanner* s, uint32_t channel, PitchWheelRenderer& pitchWheelRenderer,
                           MidiInstrumentEffect effect);
 
