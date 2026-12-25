@@ -31,6 +31,7 @@
 #include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
 #include "engraving/dom/dynamic.h"
+#include "engraving/dom/excerpt.h"
 #include "engraving/dom/factory.h"
 #include "engraving/dom/fermata.h"
 #include "engraving/dom/hairpin.h"
@@ -583,7 +584,9 @@ public:
     }
 
     //! Every note: where, how long, which pitch
-    std::multiset<std::string> notes() const
+    std::multiset<std::string> notes() const { return notes(score); }
+
+    static std::multiset<std::string> notes(const Score* score)
     {
         std::multiset<std::string> result;
         for (const Segment* s = score->firstSegment(SegmentType::ChordRest); s; s = s->next1(SegmentType::ChordRest)) {
@@ -610,6 +613,18 @@ public:
             opened->update();
         }
         return opened;
+    }
+
+    //! Whether a note or tuplet of this layer sounds between these times
+    bool isTaken(track_idx_t track, const Fraction& from, const Fraction& to) const
+    {
+        for (const Segment* s = score->firstSegment(SegmentType::ChordRest); s && s->tick() < to; s = s->next1(SegmentType::ChordRest)) {
+            const ChordRest* cr = s->cr(track);
+            if (cr && (cr->isChord() || cr->tuplet()) && cr->endTick() > from) {
+                return true;
+            }
+        }
+        return false;
     }
 
     //! The tuplets with a number to be seen
@@ -1382,6 +1397,24 @@ TEST_F(Engraving_HiddenLayersTests, oneTupletNumberForEachSide)
     EXPECT_EQ(shownNumbers(score).size(), 2u);
     EXPECT_EQ(tuplets(score), before);
 
+    for (bool withKey : { true, false }) {
+        low = shownNumbers(score)[0]->isUp() ? shownNumbers(score)[1] : shownNumbers(score)[0];
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        if (withKey) {
+            score->select(const_cast<Tuplet*>(low));
+            score->cmdToggleVisible();
+        } else {
+            const_cast<Tuplet*>(low)->undoChangeProperty(Pid::VISIBLE, false);
+        }
+        score->endCmd();
+        EXPECT_FALSE(e->chord()->tuplet()->visible());
+        EXPECT_FALSE(f->chord()->tuplet()->visible());
+        EXPECT_TRUE(g->chord()->tuplet()->visible());
+        score->undoRedo(true, nullptr);
+        EXPECT_TRUE(e->chord()->tuplet()->visible());
+        EXPECT_TRUE(f->chord()->tuplet()->visible());
+    }
+
     // Deleting the number deletes the notes that it stands for
     low = shownNumbers(score)[0]->isUp() ? shownNumbers(score)[1] : shownNumbers(score)[0];
     remove(const_cast<Tuplet*>(low));
@@ -1512,6 +1545,64 @@ TEST_F(Engraving_HiddenLayersTests, typingInTheMiddleOfATuplet)
         EXPECT_EQ(noteAt(Fraction(0, 1), C5)->chord()->actualTicks(), Fraction(1, 12));
         checkRestRule();
     }
+}
+
+TEST_F(Engraving_HiddenLayersTests, tupletsInAPart)
+{
+    // A part shows the same notes, so it has to follow every change
+    Score* part = score->createScore();
+    Excerpt* excerpt = new Excerpt(score);
+    excerpt->setExcerptScore(part);
+    part->setExcerpt(excerpt);
+    score->excerpts().push_back(excerpt);
+    excerpt->setName(u"Piano");
+    excerpt->setParts({ score->parts().front() });
+    Excerpt::createExcerpt(excerpt);
+
+    auto check = [&]() {
+        for (Score* s : { static_cast<Score*>(score), part }) {
+            s->setLayoutAll();
+            s->update();
+        }
+        EXPECT_EQ(notes(part), notes());
+        EXPECT_EQ(tuplets(part), tuplets(score));
+        EXPECT_EQ(shownNumbers(part).size(), shownNumbers(score).size());
+        EXPECT_EQ(seen(part), seen(score));
+        checkRestRule();
+    };
+
+    cursorTo(Fraction(0, 1));
+    typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+    type(E4, DurationType::V_EIGHTH);
+    type(F4, DurationType::V_EIGHTH);
+    type(G4, DurationType::V_EIGHTH);
+    check();
+    const std::multiset<std::string> triplet = notes();
+    setLength(noteAt(Fraction(0, 1), E4), DurationType::V_QUARTER);
+    EXPECT_EQ(notes().size(), 3u);
+    check();
+    click(Fraction(1, 12), C5, DurationType::V_QUARTER);
+    EXPECT_EQ(notes().size(), 4u);
+    check();
+    setLength(noteAt(Fraction(0, 1), E4), DurationType::V_EIGHTH);
+    check();
+    remove(noteAt(Fraction(1, 12), C5));
+    check();
+    EXPECT_EQ(notes(), triplet);
+    EXPECT_EQ(tuplets(score).size(), 1u);
+    const std::vector<std::string> last = seen(score);
+    while (score->undoStack()->canUndo()) {
+        score->undoRedo(true, nullptr);
+        check();
+        ASSERT_FALSE(HasFailure());
+    }
+    EXPECT_TRUE(notes().empty());
+    while (score->undoStack()->canRedo()) {
+        score->undoRedo(false, nullptr);
+        check();
+        ASSERT_FALSE(HasFailure());
+    }
+    EXPECT_EQ(seen(score), last);
 }
 
 TEST_F(Engraving_HiddenLayersTests, longerNoteInATupletInATuplet)
@@ -1846,8 +1937,18 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
             const bool inTuplet = segment && track != muse::nidx && segment->cr(track) && segment->cr(track)->tuplet();
             type(pitch, length);
             if (track == muse::nidx) {
-                ASSERT_EQ(notes(), notesBefore) << "after change " << i; // all layers are taken here
-                ASSERT_FALSE(hiddenlayers::isTupletTick(measureAt(tick), tick)) << "after change " << i;
+                ASSERT_EQ(notes(), notesBefore) << "after change " << i;
+                Fraction from = tick;
+                Fraction to = tick + length.fraction();
+                for (track_idx_t t = staff2track(staffIdx); segment && t < staff2track(staffIdx + 1); ++t) {
+                    if (hiddenlayers::isTupletTick(measureAt(tick), tick) && segment->cr(t) && segment->cr(t)->tuplet()) {
+                        from = std::min(from, segment->cr(t)->topTuplet()->tick()); // it needs a tuplet of its own
+                        to = std::max(to, segment->cr(t)->topTuplet()->endTick());
+                    }
+                }
+                for (track_idx_t t = staff2track(staffIdx); t < staff2track(staffIdx + 1); ++t) {
+                    ASSERT_TRUE(isTaken(t, from, to)) << "after change " << i << ": layer " << track2voice(t);
+                }
                 break;
             }
             ASSERT_TRUE(noteAt(tick, pitch, staffIdx)) << "after change " << i << ": length " << length.fraction().toString().toStdString()

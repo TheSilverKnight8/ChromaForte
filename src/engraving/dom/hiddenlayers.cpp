@@ -624,6 +624,24 @@ static bool hasNoNotes(const Measure* measure, track_idx_t track, const Fraction
     return true;
 }
 
+//! When a note ends that starts in this tuplet and can go on after it
+static Fraction endInTuplet(Tuplet* tuplet, const Fraction& tick, const Fraction& ticks)
+{
+    const Fraction stretch = tuplet->staff()->timeStretch(tick);
+    Fraction end = tick;
+    Fraction left = ticks;
+    for (Tuplet* t = tuplet; t; t = t->tuplet()) {
+        const Fraction room = t->endTick() - end;
+        const Fraction length = actualTicks(left, t, stretch);
+        if (length <= room) {
+            return end + length;
+        }
+        end += room;
+        left -= room / actualTicks(Fraction(1, 1), t, stretch);
+    }
+    return end + actualTicks(left, nullptr, stretch);
+}
+
 //! The first tuplet with a note or rest that starts here
 static Tuplet* tupletAt(const Segment* segment, staff_idx_t staffIdx)
 {
@@ -695,10 +713,7 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
         while (top->tuplet()) {
             top = top->tuplet();
         }
-        Fraction etick = tick + actualTicks(ticks, tuplet, score->staff(staffIdx)->timeStretch(tick));
-        if (etick > tuplet->endTick()) {
-            etick = top->endTick() + ticks; // it goes on after the tuplet, at most this far
-        }
+        const Fraction etick = endInTuplet(tuplet, tick, ticks);
         // The rests of a tuplet are here, and no note is in the way
         for (track_idx_t track = strack; track < strack + VOICES; ++track) {
             const ChordRest* cr = segment->cr(track);

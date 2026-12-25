@@ -51,7 +51,13 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 7 | Approved: "Merge Stage 7". |
 | Stage 8 | "Start Stage 8." |
 | Stage 8: what Caleb noticed while using the app | Nothing to change so far. |
-| Stage 8: what was left open in earlier stages | The four silent marks and the two tuplet problems (see Known limits). Not the Windows version for now. |
+| Stage 8: what was left open in earlier stages | The four silent marks and the two tuplet problems. Not the Windows version for now. |
+| Stage 8: how stress and unstress sound | Stress is half an accent: one dynamic level louder, for example *mf* to *f*. Unstress is one dynamic level softer. |
+| Stage 8: how a slide sounds | On the beat: two quick scale notes from below, then the note. A, B, C for a written C. |
+| Stage 8: how a mordent with upper prefix sounds | The upper note, held for a moment, and then a trill until the note ends. |
+| Stage 8: faults found in ornaments that already played | Fix both. On short notes an ornament gets quicker, so that it fits. The trills that should hold their first note hold it, at the right pitch. |
+| Stage 8: the number of a tuplet when its notes overlap | One for each side, above and below. Never two on the same side. |
+| Stage 8: typing a note of another length in the middle of a tuplet | It goes in alongside, as everywhere else. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -120,7 +126,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -190,7 +196,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | A chord moved to the other staff | Counts as sounding on both staves, so neither shows a rest there. |
 | Rests inside a tuplet | They hide when a note sounds during any part of them. A tuplet's rest cannot be cut at the point where that note ends. |
 | Starting a tuplet where a note is sounding | It goes in alongside. It only replaces a note as long as the whole tuplet. |
-| Typing in the middle of a tuplet | The note goes into the tuplet, because such a time cannot be written outside of it. |
+| Typing in the middle of a tuplet | The note goes into the tuplet, because such a time cannot be written outside of it. Since Stage 8 the notes that are there stay, unless the new one has the same length. |
 | A note split over a barline | Its second half joins a chord of the same length that starts the next measure. |
 | Beams over rests | "Join beams" also joins notes over a rest, whatever layers they are in. |
 
@@ -378,9 +384,33 @@ The random marking test found these with hidden layers on. It adds, moves and de
 | Height | It shows only the range of the piece, and a little more, so that most pieces fit without scrolling up and down. |
 | A pickup measure | It has no number, as in the sheet music. The Performance tab showed the number 1 twice there; that is fixed too. |
 
+## Claude Code's calls in Stage 8 (revisable)
+
+### The marks and ornaments
+
+| Item | Choice |
+| --- | --- |
+| Where the new sounds are heard | In playback, in exported audio and in MIDI files. |
+| When an ornament does not fit | It is played quicker, up to 64 notes in a second. On a note that is shorter still, only the note itself is heard. Ornaments that fit sound as before. |
+| Prall down | Its last note was struck three times in a row. It is held now, like the first note of the two trills. |
+
+### Tuplets
+
+| Item | Choice |
+| --- | --- |
+| Making a note longer in a tuplet | The next notes stay and overlap with it. It can be as long as the rest of the tuplet, as before; a longer length is refused. |
+| Making it shorter again | When the notes fit into one tuplet again, they go back into it, and one number is left. |
+| A tuplet that is typed in the middle of another | It goes in alongside, by the same rule as a note. |
+| A rest that is typed in the middle of a tuplet | Takes the place of what is there, as before. |
+| Filling a new tuplet under a note that is written with the same length | The new note goes into the tuplet. An eighth in a triplet is shorter than a normal eighth, so it is not the same length. |
+| What a number stands for | All notes of the tuplet on its side. Flipping, hiding or deleting the number goes for all of them. |
+| An empty tuplet under a sounding note | Its number shows below, where its notes will be. |
+
+### Fixes
+
+- A new tuplet under a note of the same written length could not be filled: the first note typed into it with the keyboard took the place of the other note.
+- An ornament at the very start of a piece could begin before the piece does.
+
 ## Known limits
 
-- An empty tuplet that is typed under a sounding note, and left empty, is not saved.
-- Four marks are silent, as in standard MuseScore: the articulations "stress" and "unstress", and the ornaments "slide" and "mordent with upper prefix". Only the first two are in the default palettes. What they should sound like is a question for Caleb.
-- Making a note longer inside a tuplet still overwrites the notes after it in that tuplet, as in MuseScore.
 - The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.
