@@ -529,6 +529,20 @@ bool isTupletTick(const Measure* measure, const Fraction& tick)
     return (denominator & (denominator - 1)) != 0;
 }
 
+//! Whether no note or tuplet of this layer sounds between these times
+static bool isFree(const Score* score, track_idx_t track, const Fraction& from, const Fraction& to)
+{
+    for (const Measure* m = score->tick2measure(from); m && m->tick() < to; m = m->nextMeasure()) {
+        for (const Segment* s = m->first(SegmentType::ChordRest); s && s->tick() < to; s = s->next(SegmentType::ChordRest)) {
+            const ChordRest* cr = s->cr(track);
+            if (cr && (cr->isChord() || cr->tuplet()) && cr->endTick() > from) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks)
 {
     const Measure* measure = score->tick2measure(tick);
@@ -559,21 +573,41 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
     // Otherwise the first layer with nothing sounding for the whole length of the note
     const Fraction etick = tick + ticks;
     for (track_idx_t track = strack; track < strack + VOICES; ++track) {
-        bool free = true;
-        for (const Measure* m = measure; m && m->tick() < etick && free; m = m->nextMeasure()) {
-            for (const Segment* s = m->first(SegmentType::ChordRest); s && s->tick() < etick; s = s->next(SegmentType::ChordRest)) {
-                const ChordRest* cr = s->cr(track);
-                if (cr && (cr->isChord() || cr->tuplet()) && cr->endTick() > tick) {
-                    free = false;
-                    break;
-                }
-            }
-        }
-        if (free) {
+        if (isFree(score, track, tick, etick)) {
             return track;
         }
     }
     return muse::nidx;
+}
+
+bool makeRoomToLengthen(Chord* chord, const Fraction& ticks)
+{
+    Score* score = chord->score();
+    const Fraction tick = chord->tick();
+    if (chord->tuplet() || isFree(score, chord->track(), chord->endTick(), tick + ticks)) {
+        return true; // a note in a tuplet has nowhere else to go
+    }
+
+    const track_idx_t strack = staff2track(chord->staffIdx());
+    for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+        if (!isFree(score, track, tick, tick + ticks)) {
+            continue;
+        }
+        for (Segment* s = chord->measure()->first(SegmentType::ChordRest); s && s->tick() < chord->endTick();) {
+            Segment* next = s->next(SegmentType::ChordRest);
+            ChordRest* rest = s->cr(track);
+            if (rest && rest->endTick() > tick) {
+                score->undoRemoveElement(rest); // updateRests() closes what this leaves open
+            }
+            s = next;
+        }
+        for (EngravingObject* linked : chord->linkList()) {
+            Chord* c = toChord(linked);
+            c->score()->undo(new ChangeChordLayer(c, staff2track(c->staffIdx(), track2voice(track))));
+        }
+        return true;
+    }
+    return false;
 }
 
 void setInputTick(InputState& is, const Score* score, const Fraction& tick)

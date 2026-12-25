@@ -93,6 +93,10 @@ bool isTupletTick(const Measure* measure, const Fraction& tick);
 //! The track a new note goes to, or nidx if all layers are taken
 track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Fraction& tick, const Fraction& ticks);
 
+//! Before a note is made longer: puts it in a layer where nothing is in its way, so that the notes it reaches stay.
+//! False when all layers are taken.
+bool makeRoomToLengthen(Chord* chord, const Fraction& ticks);
+
 //! Puts the input cursor at a time, also when nothing starts there yet
 void setInputTick(InputState& is, const Score* score, const Fraction& tick);
 //! Before something is entered: gives the place of the cursor a segment

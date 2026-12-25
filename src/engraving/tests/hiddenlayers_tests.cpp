@@ -24,8 +24,10 @@
 #include <random>
 #include <set>
 
+#include "engraving/dom/articulation.h"
 #include "engraving/dom/beam.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/factory.h"
 #include "engraving/dom/hiddenlayers.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
@@ -34,6 +36,7 @@
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
+#include "engraving/dom/slur.h"
 #include "engraving/dom/staff.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
@@ -212,6 +215,16 @@ public:
             }
         }
         return rests;
+    }
+
+    //! A length button with the note selected
+    void setLength(Note* note, const TDuration& duration)
+    {
+        ASSERT_TRUE(note);
+        score->select(note);
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        score->changeCRlen(note->chord(), duration);
+        score->endCmd();
     }
 
     void remove(EngravingItem* item)
@@ -899,6 +912,85 @@ TEST_F(Engraving_HiddenLayersTests, tuplets)
     checkSaveAndOpen(u"13-tuplets");
 }
 
+// Stage 4 answer: a note made longer keeps the notes after it
+TEST_F(Engraving_HiddenLayersTests, longerNoteKeepsTheNextNotes)
+{
+    for (int i = 0; i < 4; ++i) {
+        click(Fraction(i, 4), C4, DurationType::V_QUARTER);
+    }
+    Note* first = noteAt(Fraction(0, 1), C4);
+    Note* second = noteAt(Fraction(1, 4), C4);
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    first->chord()->add(Factory::createArticulation(first->chord()));
+    Slur* slur = score->addSlur(first->chord(), second->chord(), nullptr);
+    score->endCmd();
+    const std::vector<std::string> before = seen(score);
+
+    setLength(first, DurationType::V_HALF);
+
+    const std::multiset<std::string> expected {
+        noteText(Fraction(0, 1), 0, Fraction(1, 2), C4), noteText(Fraction(1, 4), 0, Fraction(1, 4), C4),
+        noteText(Fraction(1, 2), 0, Fraction(1, 4), C4), noteText(Fraction(3, 4), 0, Fraction(1, 4), C4)
+    };
+    EXPECT_EQ(notes(), expected);
+    EXPECT_EQ(noteAt(Fraction(0, 1), C4), first); // the same note, so everything attached to it stays
+    EXPECT_EQ(first->chord()->articulations().size(), 1);
+    EXPECT_TRUE(first->selected());
+    EXPECT_EQ(slur->startCR(), first->chord());
+    EXPECT_EQ(slur->endCR(), second->chord());
+    EXPECT_EQ(slur->track(), first->track());
+    checkRestRule();
+    checkSaveAndOpen(u"16-longer-note");
+
+    const std::vector<std::string> after = seen(score);
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(seen(score), before);
+    EXPECT_EQ(slur->track(), first->track());
+    score->undoRedo(false, nullptr);
+    EXPECT_EQ(seen(score), after);
+}
+
+TEST_F(Engraving_HiddenLayersTests, longerNoteOverTheBarline)
+{
+    click(Fraction(0, 1), C4, dotted(DurationType::V_HALF));
+    click(Fraction(3, 4), E4, DurationType::V_QUARTER);
+    click(Fraction(1, 1), G4, DurationType::V_QUARTER);
+
+    setLength(noteAt(Fraction(3, 4), E4), DurationType::V_HALF);
+
+    const std::multiset<std::string> expected {
+        noteText(Fraction(0, 1), 0, Fraction(3, 4), C4),
+        noteText(Fraction(3, 4), 0, Fraction(1, 4), E4), noteText(Fraction(1, 1), 0, Fraction(1, 4), E4),
+        noteText(Fraction(1, 1), 0, Fraction(1, 4), G4)
+    };
+    EXPECT_EQ(notes(), expected);
+    ASSERT_TRUE(noteAt(Fraction(3, 4), E4)->tieFor());
+    EXPECT_EQ(noteAt(Fraction(3, 4), E4)->tieFor()->endNote(), noteAt(Fraction(1, 1), E4));
+    checkRestRule();
+}
+
+TEST_F(Engraving_HiddenLayersTests, longerNoteWhenAllLayersAreTaken)
+{
+    click(Fraction(0, 1), C4, DurationType::V_QUARTER);
+    std::set<Fraction> lengths;
+    for (DurationType type : { DurationType::V_HALF, DurationType::V_QUARTER, DurationType::V_EIGHTH, DurationType::V_16TH,
+                               DurationType::V_32ND, DurationType::V_64TH }) {
+        for (int dots = 0; dots < 3 && lengths.size() < VOICES; ++dots) {
+            TDuration d(type);
+            d.setDots(dots);
+            if (d.fraction() <= Fraction(3, 4) && lengths.insert(d.fraction()).second) {
+                EXPECT_TRUE(click(Fraction(1, 4), C4 + int(lengths.size()), d));
+            }
+        }
+    }
+    ASSERT_EQ(lengths.size(), VOICES);
+
+    const std::vector<std::string> before = seen(score);
+    setLength(noteAt(Fraction(0, 1), C4), DurationType::V_HALF);
+    EXPECT_EQ(seen(score), before); // refused, nothing is lost
+    checkRestRule();
+}
+
 TEST_F(Engraving_HiddenLayersTests, openingScoresFromMuseScore)
 {
     // Voice 1: quarter, rest, half. Voice 2: rests under notes, and a rest where voice 1 rests too.
@@ -1027,7 +1119,29 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
         const Fraction tick = cursor();
         const staff_idx_t staffIdx = score->inputState().staffIdx();
         const std::multiset<std::string> notesBefore = notes();
-        switch (pick(6)) {
+        switch (pick(7)) {
+        case 6: {
+            // Another length for a note that is there already
+            std::vector<Note*> all;
+            for (Segment* s = measureAt(tick)->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+                for (track_idx_t track = 0; track < score->ntracks(); ++track) {
+                    if (s->cr(track) && s->cr(track)->isChord()) {
+                        all.push_back(toChord(s->cr(track))->upNote());
+                    }
+                }
+            }
+            if (all.empty()) {
+                break;
+            }
+            Note* note = all[pick(int(all.size()))];
+            const bool inTuplet = note->chord()->tuplet();
+            const size_t before = notesBefore.size();
+            setLength(note, length);
+            if (!inTuplet) {
+                ASSERT_GE(notes().size(), before) << "after change " << i;
+            }
+            break;
+        }
         case 0:
             score->move(pick(2) ? String(u"next-chord") : String(u"prev-chord"));
             ASSERT_EQ(notes(), notesBefore);

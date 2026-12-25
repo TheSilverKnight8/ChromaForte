@@ -8,8 +8,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 
 1. **Hidden voices test** (SPEC: Build first). **(done, merged)**
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
-3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(built, waiting for Caleb to try it)**
-4. **Written markings** (SPEC 3.5).
+3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
+4. **Written markings** (SPEC 3.5). **(in progress)**
 5. **Sound** (SPEC 4).
 6. **Performance editor** (SPEC 5).
 7. **Piano roll** (SPEC 6).
@@ -31,6 +31,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Logo and themes | Caleb's own colors: cream `#faeeda`, navy `#002657` and red `#fc3f3f`. |
 | Stage 3: typing a letter where a note already starts | It replaces the note if the length is the same. A different length goes in alongside. |
 | Stage 3: rests in scores made in MuseScore | They follow the rest rule as soon as the score opens. The file only changes when it is saved. |
+| Stage 3 | Approved: "Merge Stage 3 and start Stage 4." |
+| Making a selected note longer, up to the next note | The next note stays and the two overlap. |
+| Stage 4: crescendo and diminuendo hairpins | Same as dynamics: one staff by default, with the option to apply them to both. |
+| Stage 4: una corda, tre corde and the sostenuto pedal | Added to the Keyboard palette, and they play back. Una corda is a softer version of the normal sound. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 

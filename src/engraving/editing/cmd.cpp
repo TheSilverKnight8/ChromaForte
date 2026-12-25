@@ -1842,6 +1842,12 @@ void Score::changeCRlen(ChordRest* cr, const Fraction& dstF, bool fillWithRest)
     //
     // make longer
     //
+    if (cr->isChord() && hiddenlayers::appliesTo(this, cr->staffIdx(), cr->tick())) {
+        if (!hiddenlayers::makeRoomToLengthen(toChord(cr), dstF)) {
+            return;
+        }
+        track = cr->track();
+    }
     // split required len into Measures
     std::vector<Fraction> flist = splitGapToMeasureBoundaries(cr, dstF);
     if (flist.empty()) {
