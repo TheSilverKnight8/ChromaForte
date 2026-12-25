@@ -41,6 +41,10 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 5: recording quality in the download | 16-bit, with every recording kept. |
 | Stage 5: scores saved with MuseScore's basic piano sound | They switch to Salamander when they open. The file only changes when it is saved, and the basic sound can still be picked in the Mixer. |
 | Stage 5 | Approved: "Merge Stage 5 and start Stage 6." |
+| Stage 6: layout of the Performance tab | The sheet music on top, for finding your place, and not editable there. Below it the tempo curve, a bar for each note, and a loudness strip. |
+| Stage 6: where the performance is heard | Only in the Performance tab. The Score tab plays the score as written. Audio export asks which of the two to export. |
+| Stage 6: repeated sections | Shown in the order they are played, so each time can be shaped separately. |
+| Stage 6: performances in one score | One, saved in the same file. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
