@@ -1493,6 +1493,9 @@ void PlaybackController::setupSequencePlayer()
 
     notationPlayback()->totalPlayTimeChanged().onReceive(this, [this](const audio::secs_t totalPlaybackTime) {
         currentPlayer()->setDuration(secsToMilisecs(totalPlaybackTime));
+        if (isLoopEnabled()) {
+            updateLoop(); // Chromaforte: the loop stays at the same notes when the tempo curve changes
+        }
         m_totalPlayTimeChanged.notify();
     });
 }

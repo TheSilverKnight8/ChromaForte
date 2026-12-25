@@ -335,7 +335,7 @@ The random marking test found these with hidden layers on. It adds, moves and de
 | Range | 40% to 160% of the written tempo. Tempo markings on the score keep working under it. |
 | Shape | Smooth through the points, and never past them. It starts and ends at 100% until those two points are moved. |
 | Where points go | Anywhere. Close to a note, a beat or a sixteenth they go exactly there. |
-| Pedals, breaths, pauses and the count-in | They follow the curve. |
+| Pedals, breaths, pauses, the count-in and loops | They follow the curve. |
 
 ### The Performance tab
 
