@@ -10,8 +10,8 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 2. **The app:** installable, piano only, named Chromaforte, for Windows and Mac. **(done, merged)** The Windows version is still to come.
 3. **Notation:** the rest of SPEC 3.1 to 3.4, with the mouse and the keyboard, and the snap spacing setting. **(done, merged)**
 4. **Written markings** (SPEC 3.5). **(done, merged)**
-5. **Sound** (SPEC 4). **(in progress)**
-6. **Performance editor** (SPEC 5).
+5. **Sound** (SPEC 4). **(done, merged)**
+6. **Performance editor** (SPEC 5). **(in progress)**
 7. **Piano roll** (SPEC 6).
 8. **Tuning** from Caleb's use.
 
@@ -40,6 +40,7 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 5: which of Salamander's two tunings | As recorded. |
 | Stage 5: recording quality in the download | 16-bit, with every recording kept. |
 | Stage 5: scores saved with MuseScore's basic piano sound | They switch to Salamander when they open. The file only changes when it is saved, and the basic sound can still be picked in the Mixer. |
+| Stage 5 | Approved: "Merge Stage 5 and start Stage 6." |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
