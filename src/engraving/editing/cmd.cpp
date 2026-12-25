@@ -1833,6 +1833,9 @@ void Score::changeCRlen(ChordRest* cr, const Fraction& dstF, bool fillWithRest)
         if (fillWithRest) {
             setRest(cr->endTick(), track, srcF - dstF, false, tuplet);
         }
+        if (fillWithRest && tuplet && cr->isChord() && hiddenlayers::appliesTo(this, cr->staffIdx(), cr->tick())) {
+            hiddenlayers::joinTuplets(toChord(cr));
+        }
 
         if (selElement) {
             select(selElement, SelectType::SINGLE, 0);
@@ -1844,10 +1847,12 @@ void Score::changeCRlen(ChordRest* cr, const Fraction& dstF, bool fillWithRest)
     // make longer
     //
     if (cr->isChord() && hiddenlayers::appliesTo(this, cr->staffIdx(), cr->tick())) {
-        if (!hiddenlayers::makeRoomToLengthen(toChord(cr), dstF)) {
+        if (splitGapToMeasureBoundaries(cr, dstF).empty() // longer than the rest of its tuplet
+            || !hiddenlayers::makeRoomToLengthen(toChord(cr), dstF)) {
             return;
         }
         track = cr->track();
+        tuplet = cr->tuplet();
     }
     // split required len into Measures
     std::vector<Fraction> flist = splitGapToMeasureBoundaries(cr, dstF);

@@ -2901,6 +2901,9 @@ void Score::deleteItem(EngravingItem* el)
                         }
                     }
                 }
+                if (hiddenlayers::appliesTo(this, chord->staffIdx(), segment->tick())) {
+                    hiddenlayers::removeSpareTuplet(rest->tuplet());
+                }
             }
             //select(rest, SelectType::SINGLE, 0);
         } else {

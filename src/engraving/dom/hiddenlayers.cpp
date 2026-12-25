@@ -41,6 +41,7 @@
 #include "tie.h"
 #include "tremolotwochord.h"
 #include "tuplet.h"
+#include "utils.h"
 
 #include "../editing/editchord.h"
 #include "../editing/editspanner.h"
@@ -284,6 +285,25 @@ Side side(const Chord* chord)
     const std::vector<const Chord*>& others = together.empty() ? all : together;
     const bool highest = std::all_of(others.begin(), others.end(), [chord](const Chord* other) { return isHigher(chord, other); });
     return highest ? Side::UP : Side::DOWN;
+}
+
+Side side(const Tuplet* tuplet)
+{
+    int up = 0;
+    bool isUnderNotes = false;
+    std::vector<const Tuplet*> all { tuplet };
+    for (size_t i = 0; i < all.size(); ++i) {
+        for (const DurationElement* e : all[i]->elements()) {
+            if (e->isTuplet()) {
+                all.push_back(toTuplet(e));
+            } else if (e->isChord()) {
+                up += toChord(e)->up() ? 1 : -1;
+            } else {
+                isUnderNotes |= toRest(e)->isGap();
+            }
+        }
+    }
+    return up < 0 || (up == 0 && isUnderNotes) ? Side::DOWN : Side::UP;
 }
 
 bool isLower(const ChordRest* cr)
@@ -591,58 +611,274 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
     return muse::nidx;
 }
 
-//! Undoable. No note may be in the way in the new layer.
-static void moveToLayer(Chord* chord, track_idx_t track)
+//! Keeps the input cursor at its time while rests in this measure are removed: its segment may have held only one of them
+class KeepCursor
 {
-    if (chord->track() == track) {
-        return;
+public:
+    explicit KeepCursor(const Measure* measure)
+        : m_score(measure->score()), m_tick(m_score->inputState().tick())
+    {
+        const Segment* segment = m_score->inputState().segment();
+        m_isHere = segment && segment->measure() == measure;
     }
-    for (Segment* s = chord->measure()->first(SegmentType::ChordRest); s && s->tick() < chord->endTick();) {
+
+    ~KeepCursor()
+    {
+        if (!m_isHere) {
+            return;
+        }
+        // Setting the segment also resets the last one, which adding to a chord needs
+        InputState& is = m_score->inputState();
+        Segment* last = is.lastSegment() == is.segment() ? nullptr : is.lastSegment();
+        setInputTick(is, m_score, m_tick);
+        is.setLastSegment(last ? last : is.segment());
+    }
+
+private:
+    Score* m_score = nullptr;
+    Fraction m_tick;
+    bool m_isHere = false;
+};
+
+//! Undoable. updateRests() closes what this leaves open.
+static void removeRests(const Measure* measure, track_idx_t track, const Fraction& from, const Fraction& to)
+{
+    for (Segment* s = measure->first(SegmentType::ChordRest); s && s->tick() < to;) {
         Segment* next = s->next(SegmentType::ChordRest);
         ChordRest* rest = s->cr(track);
-        if (rest && rest->endTick() > chord->tick()) {
-            chord->score()->undoRemoveElement(rest); // updateRests() closes what this leaves open
+        if (rest && rest->endTick() > from) {
+            measure->score()->undoRemoveElement(rest);
         }
         s = next;
     }
+}
+
+//! Undoable. The place in the new layer has to be empty.
+static void changeLayer(Chord* chord, track_idx_t track, Tuplet* tuplet = nullptr)
+{
     Arpeggio* arpeggio = chord->arpeggio() ? chord->arpeggio() : chord->spanArpeggio();
     const std::vector<Chord*> together = arpeggio ? arpeggio->chords() : std::vector<Chord*>();
     for (EngravingObject* linked : chord->linkList()) {
         Chord* c = toChord(linked);
-        c->score()->undo(new ChangeChordLayer(c, staff2track(c->staffIdx(), track2voice(track))));
+        Tuplet* t = tuplet && c != chord ? toTuplet(tuplet->findLinkedInStaff(c->staff())) : tuplet;
+        c->score()->undo(new ChangeChordLayer(c, staff2track(c->staffIdx(), track2voice(track)), t));
     }
     if (arpeggio) {
         arpeggio->setChords(together);
     }
 }
 
+//! Undoable. No note may be in the way in the new layer.
+static void moveToLayer(Chord* chord, track_idx_t track)
+{
+    if (chord->track() == track) {
+        return;
+    }
+    removeRests(chord->measure(), track, chord->tick(), chord->endTick());
+    changeLayer(chord, track);
+}
+
+//! Whether two tuplets have the same length and number of notes at the same time, and so have those around them
+static bool isSameKind(const Tuplet* a, const Tuplet* b)
+{
+    for (; a && b; a = a->tuplet(), b = b->tuplet()) {
+        if (a->tick() != b->tick() || a->ticks() != b->ticks() || a->ratio() != b->ratio()) {
+            return false;
+        }
+    }
+    return !a && !b;
+}
+
+//! Whether no other note of this layer sounds between these times
+static bool hasNoOtherNotes(const Chord* chord, track_idx_t track, const Fraction& from, const Fraction& to)
+{
+    for (const Segment* s = chord->measure()->first(SegmentType::ChordRest); s && s->tick() < to; s = s->next(SegmentType::ChordRest)) {
+        const ChordRest* cr = s->cr(track);
+        if (cr && cr->isChord() && cr != chord && cr->endTick() > from) {
+            return false;
+        }
+    }
+    return true;
+}
+
+//! The rest where this note could be in a tuplet of the same kind in another layer, with room for it until the given time
+static Rest* placeInOtherTuplet(const Chord* chord, const Fraction& end)
+{
+    const track_idx_t strack = staff2track(chord->staffIdx());
+    for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+        ChordRest* cr = chord->segment()->cr(track);
+        if (track != chord->track() && cr && cr->isRest() && isSameKind(cr->tuplet(), chord->tuplet())
+            && hasNoOtherNotes(chord, track, chord->tick(), end)) {
+            return toRest(cr);
+        }
+    }
+    return nullptr;
+}
+
+//! A tuplet of the same kind in another layer, with rests only. Undoable. Of the tuplets in it, it gets only the one with
+//! the given note.
+static void addTupletLike(const Tuplet* original, track_idx_t track, const Chord* chord, Tuplet* around = nullptr)
+{
+    Measure* measure = original->measure();
+    Tuplet* tuplet = Factory::createTuplet(measure);
+    tuplet->setParent(measure);
+    tuplet->setRatio(original->ratio());
+    tuplet->setTicks(original->ticks());
+    tuplet->setBaseLen(original->baseLen());
+    tuplet->setTick(original->tick());
+    tuplet->setNumberType(original->numberType());
+    tuplet->setPropertyFlags(Pid::NUMBER_TYPE, original->propertyFlags(Pid::NUMBER_TYPE));
+    tuplet->setBracketType(original->bracketType());
+    tuplet->setPropertyFlags(Pid::BRACKET_TYPE, original->propertyFlags(Pid::BRACKET_TYPE));
+    tuplet->setVisible(original->visible());
+    tuplet->setTrack(track);
+    tuplet->setTuplet(around);
+    const std::vector<DurationElement*> elements = original->elements();
+    for (const DurationElement* e : elements) {
+        bool hasChord = false;
+        for (const Tuplet* t = chord->tuplet(); t; t = t->tuplet()) {
+            hasChord |= t == e;
+        }
+        if (hasChord) {
+            addTupletLike(toTuplet(e), track, chord, tuplet);
+            continue;
+        }
+        Fraction tick = e->tick();
+        for (const TDuration& duration : toDurationList(e->ticks(), true)) {
+            Rest* rest = Factory::createRest(measure->score()->dummy()->segment());
+            rest->setDurationType(duration);
+            rest->setTicks(duration.fraction());
+            rest->setTrack(track);
+            rest->setTuplet(tuplet);
+            measure->score()->undoAddCR(rest, measure, tick);
+            tick += rest->actualTicks();
+        }
+    }
+}
+
+//! Undoable. The note and the rest change places, each with the tuplet it is in.
+static void moveToTuplet(Chord* chord, Rest* place)
+{
+    Score* score = chord->score();
+    if (place->ticks() != chord->ticks()) {
+        score->changeCRlen(place, chord->ticks());
+    }
+    Tuplet* from = chord->tuplet();
+    Tuplet* to = place->tuplet();
+    Rest* rest = Factory::createRest(score->dummy()->segment());
+    rest->setDurationType(chord->durationType());
+    rest->setTicks(chord->ticks());
+    rest->setTrack(chord->track());
+    rest->setTuplet(from);
+    const track_idx_t track = place->track();
+    score->undoRemoveElement(place);
+    changeLayer(chord, track, to);
+    score->undoAddCR(rest, chord->measure(), chord->tick());
+}
+
+static bool hasNotes(const Tuplet* tuplet)
+{
+    const std::vector<DurationElement*>& elements = tuplet->elements();
+    return std::any_of(elements.begin(), elements.end(), [](const DurationElement* e) {
+        return e->isTuplet() ? hasNotes(toTuplet(e)) : e->isChord();
+    });
+}
+
+void removeSpareTuplet(Tuplet* tuplet)
+{
+    while (tuplet->tuplet()) {
+        tuplet = tuplet->tuplet();
+    }
+    if (hasNotes(tuplet)) {
+        return;
+    }
+    const Measure* measure = tuplet->measure();
+    const track_idx_t strack = staff2track(tuplet->staffIdx());
+    for (const Segment* s = measure->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+        for (track_idx_t track = strack; track < strack + VOICES; ++track) {
+            const Tuplet* other = s->cr(track) ? s->cr(track)->topTuplet() : nullptr;
+            if (other && other != tuplet && isSameKind(other, tuplet) && hasNotes(other)) {
+                const KeepCursor keepCursor(measure);
+                tuplet->score()->cmdDeleteTuplet(tuplet, false);
+                return;
+            }
+        }
+    }
+}
+
+void joinTuplets(Chord* chord)
+{
+    Tuplet* tuplet = chord->tuplet();
+    Rest* place = tuplet ? placeInOtherTuplet(chord, chord->endTick()) : nullptr;
+    if (!place || !hasNotes(place->topTuplet())) {
+        return;
+    }
+    for (const Segment* s = chord->measure()->first(SegmentType::ChordRest); s; s = s->next(SegmentType::ChordRest)) {
+        const ChordRest* cr = s->cr(chord->track());
+        if (cr && cr != chord && cr->isChord() && cr->topTuplet() == chord->topTuplet()) {
+            return; // the other notes need the tuplet they are in
+        }
+    }
+    moveToTuplet(chord, place);
+    removeSpareTuplet(tuplet);
+}
+
+//! Before a note in a tuplet is made longer, up to the given time
+static bool makeRoomInTuplet(Chord* chord, const Fraction& end)
+{
+    if (hasNoOtherNotes(chord, chord->track(), chord->tick(), end)) {
+        return true;
+    }
+    Rest* place = placeInOtherTuplet(chord, end);
+    if (!place) {
+        const Score* score = chord->score();
+        const Tuplet* top = chord->topTuplet();
+        const track_idx_t strack = staff2track(chord->staffIdx());
+        for (track_idx_t track = strack; !place && track < strack + VOICES; ++track) {
+            if (isFree(score, track, top->tick(), top->endTick())) {
+                removeRests(chord->measure(), track, top->tick(), top->endTick());
+                addTupletLike(top, track, chord);
+                place = toRest(chord->segment()->cr(track));
+            }
+        }
+    }
+    if (!place) {
+        return false;
+    }
+    moveToTuplet(chord, place);
+    return true;
+}
+
 bool makeRoomToLengthen(Chord* chord, const Fraction& ticks)
 {
     Score* score = chord->score();
     const Fraction tick = chord->tick();
+    const Fraction end = tick + actualTicks(ticks, chord->tuplet(), chord->staff()->timeStretch(tick));
     if (chord->tremoloTwoChord()) {
         score->undoRemoveElement(chord->tremoloTwoChord()); // it needs two notes of the same length
     }
     // Notes tied to these are not next notes but the rest of the same ones, so the new length takes their place
     std::vector<Note*> continuations;
     for (const Note* note : chord->notes()) {
-        for (const Tie* tie = note->tieForNonPartial(); tie && tie->endNote() && tie->endNote()->tick() < tick + ticks;
+        for (const Tie* tie = note->tieForNonPartial(); tie && tie->endNote() && tie->endNote()->tick() < end;
              tie = tie->endNote()->tieForNonPartial()) {
             continuations.push_back(tie->endNote());
         }
     }
     for (Note* note : continuations) {
         if (note->chord()->tuplet()) {
-            continue;
-        }
-        if (note->chord()->notes().size() > 1) {
+            score->deleteItem(note); // leaves a rest
+        } else if (note->chord()->notes().size() > 1) {
             score->undoRemoveElement(note);
         } else {
             score->removeChordRest(note->chord(), true);
         }
     }
-    if (chord->tuplet() || isFree(score, chord->track(), chord->endTick(), tick + ticks)) {
-        return true; // a note in a tuplet has nowhere else to go
+    if (chord->tuplet()) {
+        return makeRoomInTuplet(chord, end);
+    }
+    if (isFree(score, chord->track(), chord->endTick(), tick + ticks)) {
+        return true;
     }
 
     const track_idx_t strack = staff2track(chord->staffIdx());
@@ -1165,7 +1401,6 @@ void updateRests(Measure* measure, staff_idx_t staffIdx)
     }
 
     Score* score = measure->score();
-    InputState& is = score->inputState();
     const track_idx_t strack = staff2track(staffIdx);
     const std::vector<Span> sounding = soundingSpans(measure, staffIdx);
 
@@ -1249,8 +1484,7 @@ void updateRests(Measure* measure, staff_idx_t staffIdx)
     }
 
     const Fraction stretch = score->staff(staffIdx)->timeStretch(measure->tick());
-    const Fraction inputTick = is.tick();
-    const bool inputHere = is.segment() && is.segment()->measure() == measure;
+    const KeepCursor keepCursor(measure);
     for (Rest* rest : toRemove) {
         if (rest->selected()) {
             score->deselect(rest);
@@ -1260,14 +1494,6 @@ void updateRests(Measure* measure, staff_idx_t staffIdx)
     for (const Fill& fill : fills) {
         measure->fillGap((fill.span.from - measure->tick()) * stretch, (fill.span.to - fill.span.from) * stretch,
                          strack, stretch, fill.gap);
-    }
-
-    if (inputHere) {
-        // The cursor's segment may have held only a rest that is gone. Setting the segment also resets the last one,
-        // which adding to a chord needs.
-        Segment* last = is.lastSegment() == is.segment() ? nullptr : is.lastSegment();
-        setInputTick(is, score, inputTick);
-        is.setLastSegment(last ? last : is.segment());
     }
 }
 }

@@ -22,6 +22,7 @@
 #include "tupletlayout.h"
 
 #include "dom/chordrest.h"
+#include "dom/hiddenlayers.h"
 #include "dom/tuplet.h"
 #include "dom/text.h"
 #include "dom/factory.h"
@@ -227,6 +228,9 @@ void TupletLayout::computeDirection(Tuplet* item)
                 up += c->up() ? 1 : -1;
             }
         }
+    }
+    if (up == 0 && hiddenlayers::enabled()) {
+        up = hiddenlayers::side(item) == hiddenlayers::Side::DOWN ? -1 : 1;
     }
     if (up == 0) {
         // this is a tuplet full of rests, default to up but also take voices into consideration

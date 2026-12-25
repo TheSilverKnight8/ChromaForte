@@ -38,6 +38,7 @@ class Score;
 class Segment;
 class Selection;
 class Spanner;
+class Tuplet;
 
 //! Hidden layers: the user never sees, picks or manages voices (SPEC.md, section 3).
 //!
@@ -67,6 +68,9 @@ bool appliesTo(const Score* score, staff_idx_t staffIdx, const Fraction& tick);
 //! The stem side a chord or beam gets from the notes sounding with it on its staff
 Side side(const Chord* chord);
 Side side(const Beam* beam);
+
+//! The side for the number of a tuplet when its own notes do not decide it: it may have only rests, or tuplets inside of it
+Side side(const Tuplet* tuplet);
 
 //! Whether this belongs to the lower of the parts sounding together. Stands in for "is in voice 2 or 4".
 bool isLower(const ChordRest* cr);
@@ -101,6 +105,13 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
 //! Before a note is made longer: puts it in a layer where nothing is in its way, so that the notes it reaches stay.
 //! False when all layers are taken.
 bool makeRoomToLengthen(Chord* chord, const Fraction& ticks);
+
+//! After a note in a tuplet was made shorter: when there is room for it in another tuplet of the same kind, and its own
+//! has no other notes, it goes there, so that one tuplet is seen and not two. Undoable.
+void joinTuplets(Chord* chord);
+
+//! After a note in a tuplet was deleted: removes the tuplet if it is empty and beside another of the same kind. Undoable.
+void removeSpareTuplet(Tuplet* tuplet);
 
 //! Makes notes last until the next note on the staff. Returns the notes added after a barline or for a part of a chord.
 std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& notes);
