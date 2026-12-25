@@ -26,7 +26,7 @@ import Muse.UiComponents
 import Muse.Ui
 import MuseScore.Project
 
-Row {
+Column {
     id: root
 
     property ExportDialogModel model
@@ -47,7 +47,7 @@ Row {
         text: qsTrc("project/export", "Version:")
 
         StyledDropdown {
-            Layout.preferredWidth: 126
+            Layout.preferredWidth: 264
 
             navigation.name: "PerformanceDropdown"
             navigation.panel: root.navigationPanel
@@ -67,77 +67,82 @@ Row {
         }
     }
 
-    ExportOptionItem {
-        id: sampleRateLabel
-        visible: root.showSampleRateControl
-        text: qsTrc("project/export", "Sample rate:")
+    Row {
+        width: parent.width
+        spacing: root.spacing
 
-        StyledDropdown {
-            Layout.preferredWidth: 126
+        ExportOptionItem {
+            id: sampleRateLabel
+            visible: root.showSampleRateControl
+            text: qsTrc("project/export", "Sample rate:")
 
-            navigation.name: "SampleRatesDropdown"
-            navigation.panel: root.navigationPanel
-            navigation.row: root.navigationOrderStart + 1
-            navigation.accessible.name: sampleRateLabel.text + " " + currentText
+            StyledDropdown {
+                Layout.preferredWidth: 126
 
-            model: root.model ? root.model.availableSampleRates().map(function(sampleRate) {
-                return { text: qsTrc("project/export", "%1 Hz").arg(sampleRate), value: sampleRate }
-            }) : []
+                navigation.name: "SampleRatesDropdown"
+                navigation.panel: root.navigationPanel
+                navigation.row: root.navigationOrderStart + 1
+                navigation.accessible.name: sampleRateLabel.text + " " + currentText
 
-            currentIndex: root.model ? indexOfValue(root.model.sampleRate) : -1
+                model: root.model ? root.model.availableSampleRates().map(function(sampleRate) {
+                    return { text: qsTrc("project/export", "%1 Hz").arg(sampleRate), value: sampleRate }
+                }) : []
 
-            onActivated: function(index, value) {
-                root.model.sampleRate = value
+                currentIndex: root.model ? indexOfValue(root.model.sampleRate) : -1
+
+                onActivated: function(index, value) {
+                    root.model.sampleRate = value
+                }
             }
         }
-    }
 
-    ExportOptionItem {
-        id: bitrateLabel
-        visible: root.showBitRateControl
-        text: qsTrc("project/export", "Bit rate:")
+        ExportOptionItem {
+            id: bitrateLabel
+            visible: root.showBitRateControl
+            text: qsTrc("project/export", "Bit rate:")
 
-        StyledDropdown {
-            Layout.preferredWidth: 126
+            StyledDropdown {
+                Layout.preferredWidth: 126
 
-            navigation.name: "BitratesDropdown"
-            navigation.panel: root.navigationPanel
-            navigation.row: root.navigationOrderStart + 2
-            navigation.accessible.name: bitrateLabel.text + " " + currentText
+                navigation.name: "BitratesDropdown"
+                navigation.panel: root.navigationPanel
+                navigation.row: root.navigationOrderStart + 2
+                navigation.accessible.name: bitrateLabel.text + " " + currentText
 
-            model: root.model ? root.model.availableBitRates().map(function(bitRate) {
-                return { text: qsTrc("project/export", "%1 kBit/s").arg(bitRate), value: bitRate }
-            }) : []
+                model: root.model ? root.model.availableBitRates().map(function(bitRate) {
+                    return { text: qsTrc("project/export", "%1 kBit/s").arg(bitRate), value: bitRate }
+                }) : []
 
-            currentIndex: root.model ? indexOfValue(root.model.bitRate) : -1
+                currentIndex: root.model ? indexOfValue(root.model.bitRate) : -1
 
-            onActivated: function(index, value) {
-                root.model.bitRate = value
+                onActivated: function(index, value) {
+                    root.model.bitRate = value
+                }
             }
         }
-    }
 
-    ExportOptionItem {
-        id: sampleFormatLabel
-        visible: root.model ? root.model.availableSampleFormats.length > 0 : false
-        text: qsTrc("project/export", "Sample format:")
+        ExportOptionItem {
+            id: sampleFormatLabel
+            visible: root.model ? root.model.availableSampleFormats.length > 0 : false
+            text: qsTrc("project/export", "Sample format:")
 
-        StyledDropdown {
-            id: sampleFormatsDropdown
+            StyledDropdown {
+                id: sampleFormatsDropdown
 
-            Layout.preferredWidth: 126
+                Layout.preferredWidth: 126
 
-            navigation.name: "SampleFormatsDropdown"
-            navigation.panel: root.navigationPanel
-            navigation.row: root.navigationOrderStart + 3
-            navigation.accessible.name: sampleFormatLabel.text + " " + currentText
+                navigation.name: "SampleFormatsDropdown"
+                navigation.panel: root.navigationPanel
+                navigation.row: root.navigationOrderStart + 3
+                navigation.accessible.name: sampleFormatLabel.text + " " + currentText
 
-            model: root.model ? root.model.availableSampleFormats : []
+                model: root.model ? root.model.availableSampleFormats : []
 
-            currentIndex: root.model ? indexOfValue(root.model.selectedSampleFormat) : -1
+                currentIndex: root.model ? indexOfValue(root.model.selectedSampleFormat) : -1
 
-            onActivated: function(index, value) {
-                root.model.selectedSampleFormat = value
+                onActivated: function(index, value) {
+                    root.model.selectedSampleFormat = value
+                }
             }
         }
     }

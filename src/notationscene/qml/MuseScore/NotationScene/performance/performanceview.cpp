@@ -86,7 +86,7 @@ PerformanceView::PerformanceView(QQuickItem* parent)
 
 PerformanceView::~PerformanceView()
 {
-    if (performance() && m_isActive) {
+    if (m_isActive && isCurrent()) {
         performance()->setActive(false);
     }
 }
@@ -128,6 +128,13 @@ void PerformanceView::load()
     });
 
     onNotationChanged();
+}
+
+//! The score of this view is the open one, and is not being closed
+bool PerformanceView::isCurrent() const
+{
+    const IMasterNotationPtr master = m_activeNotation.lock();
+    return master && master->masterScore() && globalContext() && globalContext()->currentMasterNotation() == master;
 }
 
 MasterScore* PerformanceView::score() const
@@ -178,7 +185,7 @@ void PerformanceView::onNotationChanged()
     }
 
     const IMasterNotationPtr master = isVisible() ? globalContext()->currentMasterNotation() : nullptr;
-    if (master != m_activeNotation.lock()) {
+    if (!master || master != m_activeNotation.lock()) {
         setPerformanceActive(false);
         m_items.clear();
         m_indexes.clear();
@@ -202,11 +209,11 @@ void PerformanceView::onNotationChanged()
 
 void PerformanceView::setPerformanceActive(bool active)
 {
-    const IMasterNotationPtr master = m_activeNotation.lock();
-    if (!master || !master->masterScore() || m_isActive == active) {
+    if (!isCurrent() || m_isActive == active) {
         m_isActive = false;
         return;
     }
+    const IMasterNotationPtr master = m_activeNotation.lock();
 
     // The piece goes on from the same place in the music
     const RepeatList& repeats = master->masterScore()->repeatList();

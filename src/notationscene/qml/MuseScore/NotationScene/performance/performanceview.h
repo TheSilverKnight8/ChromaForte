@@ -172,6 +172,7 @@ private:
     INotationPtr notation() const;
 
     void onNotationChanged();
+    bool isCurrent() const;
     void setPerformanceActive(bool active);
     void scheduleRefresh();
     void refresh();
