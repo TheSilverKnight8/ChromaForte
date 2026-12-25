@@ -362,15 +362,6 @@ MenuItem* AppMenuModel::makeFormatMenu()
 
 MenuItem* AppMenuModel::makeToolsMenu()
 {
-    MenuItemList voicesItems {
-        makeMenuItem("voice-x12"),
-        makeMenuItem("voice-x13"),
-        makeMenuItem("voice-x14"),
-        makeMenuItem("voice-x23"),
-        makeMenuItem("voice-x24"),
-        makeMenuItem("voice-x34")
-    };
-
     MenuItemList measuresItems {
         makeMenuItem("split-measure"),
         makeMenuItem("join-measures")
@@ -388,7 +379,6 @@ MenuItem* AppMenuModel::makeToolsMenu()
         makeMenuItem("explode"),
         makeMenuItem("implode"),
         makeMenuItem("realize-chord-symbols"),
-        makeMenu(TranslatableString("appshell/menu/tools", "&Voices"), voicesItems, "menu-voices"),
         makeMenu(TranslatableString("appshell/menu/tools", "&Measures"), measuresItems, "menu-tools-measures"),
         makeMenuItem("time-delete"),
         makeSeparator(),

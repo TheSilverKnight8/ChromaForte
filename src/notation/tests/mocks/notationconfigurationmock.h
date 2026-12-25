@@ -131,6 +131,10 @@ public:
     MOCK_METHOD(void, setDefaultNoteInputMethod, (NoteInputMethod), (override));
     MOCK_METHOD(muse::async::Notification, defaultNoteInputMethodChanged, (), (const, override));
 
+    MOCK_METHOD(int, snapSpacing, (), (const, override));
+    MOCK_METHOD(void, setSnapSpacing, (int), (override));
+    MOCK_METHOD(muse::async::Notification, snapSpacingChanged, (), (const, override));
+
     MOCK_METHOD(bool, addAccidentalDotsArticulationsToNextNoteEntered, (), (const, override));
     MOCK_METHOD(void, setAddAccidentalDotsArticulationsToNextNoteEntered, (bool), (override));
     MOCK_METHOD(muse::async::Notification, addAccidentalDotsArticulationsToNextNoteEnteredChanged, (), (const, override));

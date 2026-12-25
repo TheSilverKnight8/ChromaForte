@@ -1204,18 +1204,31 @@ void TWrite::writeSpannerEnd(Spanner* s, XmlWriter& xml, WriteContext& ctx, cons
     w.write();
 }
 
+//! Whether nothing of a tuplet is written, because all of it is gaps. Reading it would find an empty tuplet.
+static bool hasOnlyGaps(const Tuplet* tuplet)
+{
+    const std::vector<DurationElement*>& elements = tuplet->elements();
+    return std::all_of(elements.begin(), elements.end(), [](const DurationElement* e) {
+        return e->isTuplet() ? hasOnlyGaps(toTuplet(e)) : e->isRest() && toRest(e)->isGap();
+    });
+}
+
 void TWrite::writeTupletStart(DurationElement* item, XmlWriter& xml, WriteContext& ctx)
 {
     if (item->tuplet() && item->tuplet()->elements().front() == item) {
         writeTupletStart(item->tuplet(), xml, ctx);               // recursion
-        TWrite::write(item->tuplet(), xml, ctx);
+        if (!hasOnlyGaps(item->tuplet())) {
+            TWrite::write(item->tuplet(), xml, ctx);
+        }
     }
 }
 
 void TWrite::writeTupletEnd(DurationElement* item, XmlWriter& xml, WriteContext& ctx)
 {
     if (item->tuplet() && item->tuplet()->elements().back() == item) {
-        xml.tag("endTuplet");
+        if (!hasOnlyGaps(item->tuplet())) {
+            xml.tag("endTuplet");
+        }
         writeTupletEnd(item->tuplet(), xml, ctx);               // recursion
     }
 }

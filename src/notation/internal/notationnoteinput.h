@@ -95,6 +95,8 @@ public:
     void setGetViewRectFunc(const std::function<muse::RectF()>& func);
 
 private:
+    void updateSnapSpacing();
+
     mu::engraving::Score* score() const;
 
     EngravingItem* resolveNoteInputStartPosition() const;

@@ -127,7 +127,6 @@ FilterElementsOptions SelectDialog::elementOptions() const
         options.measure = nullptr;
     }
 
-    options.voice = sameVoice->isChecked() ? static_cast<int>(m_element->voice()) : -1;
     options.bySubtype = sameSubtype->isChecked();
 
     if (sameSystem->isChecked()) {

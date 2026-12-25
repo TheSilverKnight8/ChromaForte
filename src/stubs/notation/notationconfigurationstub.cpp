@@ -358,6 +358,21 @@ muse::async::Notification NotationConfigurationStub::defaultNoteInputMethodChang
     return n;
 }
 
+int NotationConfigurationStub::snapSpacing() const
+{
+    return 8;
+}
+
+void NotationConfigurationStub::setSnapSpacing(int)
+{
+}
+
+muse::async::Notification NotationConfigurationStub::snapSpacingChanged() const
+{
+    static muse::async::Notification n;
+    return n;
+}
+
 bool NotationConfigurationStub::addAccidentalDotsArticulationsToNextNoteEntered() const
 {
     return false;

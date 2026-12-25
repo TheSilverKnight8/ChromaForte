@@ -48,13 +48,6 @@
           </property>
          </widget>
         </item>
-        <item row="8" column="0">
-         <widget class="QCheckBox" name="sameVoice">
-          <property name="text">
-           <string>Same voice</string>
-          </property>
-         </widget>
-        </item>
         <item row="1" column="0">
          <widget class="QCheckBox" name="samePitch">
           <property name="text">
@@ -250,7 +243,6 @@
   <tabstop>sameName</tabstop>
   <tabstop>sameStaff</tabstop>
   <tabstop>inSelection</tabstop>
-  <tabstop>sameVoice</tabstop>
   <tabstop>sameSystem</tabstop>
   <tabstop>sameBeat</tabstop>
   <tabstop>sameMeasure</tabstop>

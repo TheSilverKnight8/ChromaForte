@@ -38,6 +38,7 @@ static const QString TOOLBAR_NAME("noteInput");
 static const ActionCode ADD_ACTION_CODE("add");
 static const ActionCode CROSS_STAFF_BEAMING_CODE("cross-staff-beaming");
 static const ActionCode TUPLET_ACTION_CODE("tuplet");
+static const ActionCode SNAP_SPACING_CODE("snap-spacing");
 
 static const std::unordered_map<ActionCode, NoteInputMethod> NOTE_INPUT_METHOD_ACTIONS {
     { "note-input-by-note-name", NoteInputMethod::BY_NOTE_NAME },
@@ -126,6 +127,8 @@ void NoteInputBarModel::load()
             subitems = makeCrossStaffBeamingItems();
         } else if (citem.action == TUPLET_ACTION_CODE) {
             subitems = makeTupletItems();
+        } else if (citem.action == SNAP_SPACING_CODE) {
+            subitems = makeSnapSpacingItems();
         }
 
         MenuItem* item = makeActionItem(uiActionsRegister()->action(citem.action), QString::number(section), subitems);
@@ -220,7 +223,6 @@ void NoteInputBarModel::updateNoteInputState()
     updateTieState();
     updateLvState();
     updateSlurState();
-    updateVoicesState();
     updateArticulationsState();
     updateRestState();
     updateAddState();
@@ -346,22 +348,6 @@ void NoteInputBarModel::updateSlurState()
     updateItemsStateChecked(codeFromQString("add-slur"), checked);
 }
 
-void NoteInputBarModel::updateVoicesState()
-{
-    static const ActionCodeList voiceActions {
-        "voice-1",
-        "voice-2",
-        "voice-3",
-        "voice-4"
-    };
-
-    int currentVoice = resolveCurrentVoiceIndex();
-
-    for (const ActionCode& actionCode: voiceActions) {
-        updateItemsStateChecked(actionCode, currentVoice == NotationUiActions::actionVoice(actionCode));
-    }
-}
-
 void NoteInputBarModel::updateArticulationsState()
 {
     static const ActionCodeList articulationActions {
@@ -391,46 +377,6 @@ void NoteInputBarModel::updateRestState()
 void NoteInputBarModel::updateAddState()
 {
     findItem(ADD_ACTION_CODE).setSubitems(makeAddItems());
-}
-
-int NoteInputBarModel::resolveCurrentVoiceIndex() const
-{
-    constexpr int INVALID_VOICE = -1;
-
-    if (!noteInput() || !selection()) {
-        return INVALID_VOICE;
-    }
-
-    if (isNoteInputMode()) {
-        return static_cast<int>(noteInputState().voice());
-    }
-
-    if (selection()->isNone()) {
-        return INVALID_VOICE;
-    }
-
-    const std::vector<EngravingItem*>& selectedElements = selection()->elements();
-    if (selectedElements.empty()) {
-        return INVALID_VOICE;
-    }
-
-    int voice = INVALID_VOICE;
-    for (const EngravingItem* element : selectedElements) {
-        if (element->hasVoiceAssignmentProperties()) {
-            VoiceAssignment voiceAssignment = element->getProperty(Pid::VOICE_ASSIGNMENT).value<VoiceAssignment>();
-            if (voiceAssignment == VoiceAssignment::ALL_VOICE_IN_INSTRUMENT || voiceAssignment == VoiceAssignment::ALL_VOICE_IN_STAFF) {
-                return INVALID_VOICE;
-            }
-        }
-        int elementVoice = static_cast<int>(element->voice());
-        if (elementVoice != voice && voice != INVALID_VOICE) {
-            return INVALID_VOICE;
-        }
-
-        voice = static_cast<int>(element->voice());
-    }
-
-    return voice;
 }
 
 std::set<SymbolId> NoteInputBarModel::resolveCurrentArticulations() const
@@ -588,6 +534,16 @@ MenuItemList NoteInputBarModel::makeTupletItems()
         makeMenuItem("nonuplet"),
         makeMenuItem("tuplet-dialog")
     };
+
+    return items;
+}
+
+MenuItemList NoteInputBarModel::makeSnapSpacingItems()
+{
+    MenuItemList items;
+    for (int spacing : NotationUiActions::SNAP_SPACINGS) {
+        items << makeMenuItem("snap-spacing-" + std::to_string(spacing));
+    }
 
     return items;
 }

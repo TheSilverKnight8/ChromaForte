@@ -719,22 +719,6 @@
     <seq>Num+/</seq>
     </SC>
   <SC>
-    <key>voice-1</key>
-    <seq>Ctrl+Alt+1</seq>
-    </SC>
-  <SC>
-    <key>voice-2</key>
-    <seq>Ctrl+Alt+2</seq>
-    </SC>
-  <SC>
-    <key>voice-3</key>
-    <seq>Ctrl+Alt+3</seq>
-    </SC>
-  <SC>
-    <key>voice-4</key>
-    <seq>Ctrl+Alt+4</seq>
-    </SC>
-  <SC>
     <key>voice-assignment-all-in-instrument</key>
     <seq>Ctrl+Alt+0</seq>
     </SC>

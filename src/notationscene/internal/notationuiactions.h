@@ -23,8 +23,11 @@
 
 #include "async/asyncable.h"
 #include "context/iuicontextresolver.h"
+#include <array>
+
 #include "engraving/iengravingconfiguration.h"
 #include "modularity/ioc.h"
+#include "notation/inotationconfiguration.h"
 #include "notation/notationtypes.h"
 #include "ui/iuiactionsmodule.h"
 
@@ -34,9 +37,12 @@ namespace mu::notation {
 class NotationUiActions : public muse::ui::IUiActionsModule, public muse::async::Asyncable, public muse::Contextable
 {
     muse::GlobalInject<engraving::IEngravingConfiguration> engravingConfiguration;
+    muse::GlobalInject<INotationConfiguration> configuration;
     muse::ContextInject<context::IUiContextResolver> uicontextResolver = { this };
 
 public:
+    //! The choices for the snap spacing, as parts of a whole note
+    static constexpr std::array<int, 6> SNAP_SPACINGS { 2, 4, 8, 16, 32, 64 };
 
     NotationUiActions(std::shared_ptr<NotationActionController> controller, const muse::modularity::ContextPtr& iocCtx);
 
@@ -53,7 +59,6 @@ public:
     static DurationType actionDurationType(const muse::actions::ActionCode& actionCode);
     static AccidentalType actionAccidentalType(const muse::actions::ActionCode& actionCode);
     static int actionDotCount(const muse::actions::ActionCode& actionCode);
-    static int actionVoice(const muse::actions::ActionCode& actionCode);
     static SymbolId actionArticulationSymbolId(const muse::actions::ActionCode& actionCode);
 
     static const muse::ui::ToolConfig& defaultNoteInputBarConfig();

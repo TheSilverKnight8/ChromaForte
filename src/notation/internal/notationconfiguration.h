@@ -145,6 +145,10 @@ public:
     void setDefaultNoteInputMethod(NoteInputMethod method) override;
     muse::async::Notification defaultNoteInputMethodChanged() const override;
 
+    int snapSpacing() const override;
+    void setSnapSpacing(int spacing) override;
+    muse::async::Notification snapSpacingChanged() const override;
+
     bool addAccidentalDotsArticulationsToNextNoteEntered() const override;
     void setAddAccidentalDotsArticulationsToNextNoteEntered(bool value) override;
     muse::async::Notification addAccidentalDotsArticulationsToNextNoteEnteredChanged() const override;
@@ -250,6 +254,7 @@ private:
     muse::async::Notification m_isOnlyInvertInDarkThemeChanged;
 
     muse::async::Notification m_defaultNoteInputMethodChanged;
+    muse::async::Notification m_snapSpacingChanged;
     muse::async::Notification m_addAccidentalDotsArticulationsToNextNoteEnteredChanged;
     muse::async::Notification m_useNoteInputCursorInInputByDurationChanged;
     muse::async::Notification m_isMidiInputEnabledChanged;

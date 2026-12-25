@@ -33,6 +33,7 @@ struct ChordRestNavigateOptions {
     bool skipGrace = false;
     bool skipMeasureRepeatRests = true;
     bool disableOverRepeats = false;
+    bool anyLayer = false; // hidden layers: the next thing that shows on the staff, whatever layer it is in
 };
 
 extern int pitch2y(int pitch, int enh, int clefOffset, int key, int& prefix, const char* tversatz);

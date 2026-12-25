@@ -47,9 +47,9 @@ MixerPanelSection {
             case MixerChannelItem.SecondaryInstrument:
                 return ui.theme.accentColor
             case MixerChannelItem.Aux:
-                return "#63D47B"
+                return ui.theme.fontPrimaryColor
             case MixerChannelItem.Master:
-                return "#F87BDC"
+                return ui.theme.fontPrimaryColor
             }
 
             return ui.theme.accentColor
@@ -57,6 +57,14 @@ MixerPanelSection {
 
         function resolveLabelColorOpacity() {
             if (channelItem.type === MixerChannelItem.SecondaryInstrument) {
+                return 0.25
+            }
+
+            if (channelItem.type === MixerChannelItem.Aux) {
+                return 0.12
+            }
+
+            if (channelItem.type === MixerChannelItem.Master) {
                 return 0.25
             }
 

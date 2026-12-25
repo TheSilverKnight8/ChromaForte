@@ -96,63 +96,6 @@ StyledPopupView {
             }
         }
 
-        SeparatorLine {
-            visible: !settingsModel.isMainScore
-        }
-
-        Column {
-            width: parent.width
-            spacing: 8
-
-            StyledTextLabel {
-                visible: !settingsModel.isMainScore
-                text: qsTrc("layoutpanel/staffsettingspopup", "Voices visible in the score")
-            }
-
-            Row {
-                height: childrenRect.height
-                width: parent.width
-
-                spacing: 26
-
-                visible: !settingsModel.isMainScore
-
-                Repeater {
-                    model: settingsModel.voices
-
-                    delegate: CheckBox {
-                        id: item
-
-                        required property string title
-                        required property bool isVoiceVisible
-                        required property int index
-
-                        objectName: "Voice" + title + "CheckBox"
-
-                        navigation.panel: root.navigationPanel
-                        navigation.row: index + 2 //! NOTE after staffTypesDropdown
-
-                        text: title
-                        checked: isVoiceVisible
-
-                        onClicked: {
-                            settingsModel.setVoiceVisible(index, !checked)
-                        }
-
-                        Connections {
-                            target: settingsModel
-
-                            function onVoiceVisibilityChanged(voiceIndex, visible) {
-                                if (item.index === voiceIndex) {
-                                    item.checked = visible
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
         SeparatorLine {}
 
         Column {
@@ -163,7 +106,7 @@ StyledPopupView {
                 width: parent.width
 
                 navigation.panel: root.navigationPanel
-                navigation.row: 20 // Should be more than a voices checkbox
+                navigation.row: 20
 
                 text: qsTrc("layoutpanel/staffsettingspopup", "Small staff")
                 checked: settingsModel.isSmallStaff

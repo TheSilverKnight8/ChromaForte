@@ -515,8 +515,12 @@ void TupletLayout::layoutBracket(Tuplet* item, const ChordRest* cr1, const Chord
     if (!cr2->isChord()) {
         Shape shape = cr2->ldata()->shape();
         auto shEl = shape.find_if([](const ShapeElement& i) { return i.item() && i.item()->isChordRest(); });
-        DO_ASSERT(shEl);
-        item->p2().rx() = shEl->translated(cr2->pagePos()).right() + noteRight;
+        if (shEl) {
+            item->p2().rx() = shEl->translated(cr2->pagePos()).right() + noteRight;
+        } else {
+            // A rest that does not show, under a note that is still sounding (hidden layers)
+            item->p2().rx() = cr2->pagePos().x() + item->spatium() + noteRight;
+        }
     }
 
     PointF mp(item->parentItem()->pagePos());

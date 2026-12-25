@@ -20,7 +20,7 @@
 
 # Chromaforte's own version. The MuseScore version below is the one it is built on;
 # it is written into files, so that they open in the same version of MuseScore.
-set(CHROMAFORTE_VERSION "0.2.0")
+set(CHROMAFORTE_VERSION "0.3.0")
 
 set(MUSE_APP_NAME_HUMAN_READABLE "Chromaforte")
 set(MUSE_APP_NAME_MACHINE_READABLE "Chromaforte")

@@ -141,6 +141,11 @@ public:
     virtual void setDefaultNoteInputMethod(NoteInputMethod method) = 0;
     virtual muse::async::Notification defaultNoteInputMethodChanged() const = 0;
 
+    //! Spacing of the places where a note can go while another one is sounding: 8 for eighths, 16 for 16ths
+    virtual int snapSpacing() const = 0;
+    virtual void setSnapSpacing(int spacing) = 0;
+    virtual muse::async::Notification snapSpacingChanged() const = 0;
+
     virtual bool addAccidentalDotsArticulationsToNextNoteEntered() const = 0;
     virtual void setAddAccidentalDotsArticulationsToNextNoteEntered(bool value) = 0;
     virtual muse::async::Notification addAccidentalDotsArticulationsToNextNoteEnteredChanged() const = 0;

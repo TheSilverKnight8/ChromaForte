@@ -326,12 +326,6 @@ void NotationActionController::init()
     registerAction("load-style", &Controller::loadStyle);
     registerAction("save-style", &Controller::saveStyle);
 
-    registerAction("voice-x12", &Interaction::swapVoices, 0, 1);
-    registerAction("voice-x13", &Interaction::swapVoices, 0, 2);
-    registerAction("voice-x14", &Interaction::swapVoices, 0, 3);
-    registerAction("voice-x23", &Interaction::swapVoices, 1, 2);
-    registerAction("voice-x24", &Interaction::swapVoices, 1, 3);
-    registerAction("voice-x34", &Interaction::swapVoices, 2, 3);
 
     registerAction("add-8va", &Interaction::addOttavaToSelection, OttavaType::OTTAVA_8VA);
     registerAction("add-8vb", &Interaction::addOttavaToSelection, OttavaType::OTTAVA_8VB);
@@ -512,8 +506,8 @@ void NotationActionController::init()
         }
     }
 
-    for (voice_idx_t i = 0; i < mu::engraving::VOICES; ++i) {
-        registerAction("voice-" + std::to_string(i + 1), [this, i]() { changeVoice(static_cast<int>(i)); });
+    for (int spacing : NotationUiActions::SNAP_SPACINGS) {
+        registerAction("snap-spacing-" + std::to_string(spacing), [this, spacing]() { configuration()->setSnapSpacing(spacing); });
     }
 
     registerAction("voice-assignment-all-in-instrument", &Interaction::changeSelectedElementsVoiceAssignment,
@@ -1250,35 +1244,6 @@ void NotationActionController::selectTopOrBottomOfChord(MoveDirection direction)
 
     interaction->selectTopOrBottomOfChord(direction);
     seekAndPlaySelectedElement(DONT_PLAY_CHORD);
-}
-
-void NotationActionController::changeVoice(voice_idx_t voiceIndex)
-{
-    TRACEFUNC;
-
-    INotationInteractionPtr interaction = currentNotationInteraction();
-    if (!interaction) {
-        return;
-    }
-
-    INotationNoteInputPtr noteInput = interaction->noteInput();
-    if (!noteInput) {
-        return;
-    }
-
-    if (interaction->selection()->isNone()) {
-        if (!noteInput->isNoteInputMode() && !startNoteInputAllowed()) {
-            return;
-        }
-
-        startNoteInput();
-    }
-
-    noteInput->setCurrentVoice(voiceIndex);
-
-    if (!noteInput->isNoteInputMode()) {
-        interaction->changeSelectedElementsVoice(voiceIndex);
-    }
 }
 
 void NotationActionController::cutSelection()

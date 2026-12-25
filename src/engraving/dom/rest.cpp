@@ -503,6 +503,10 @@ void Rest::setAccent(bool flag)
 
 String Rest::accessibleInfo() const
 {
+    if (MScore::hiddenLayers) {
+        return muse::mtrc("engraving", "%1; Duration: %2").arg(EngravingItem::accessibleInfo(), durationUserName());
+    }
+
     String voice = muse::mtrc("engraving", "Voice: %1").arg(track() % VOICES + 1);
     return muse::mtrc("engraving", "%1; Duration: %2; %3").arg(EngravingItem::accessibleInfo(), durationUserName(), voice);
 }
@@ -514,7 +518,7 @@ String Rest::accessibleInfo() const
 String Rest::screenReaderInfo() const
 {
     Measure* m = measure();
-    bool voices = m ? m->hasVoices(staffIdx()) : false;
+    bool voices = m && !MScore::hiddenLayers ? m->hasVoices(staffIdx()) : false;
     String voice = voices ? (u"; " + muse::mtrc("engraving", "Voice: %1").arg(track() % VOICES + 1)) : u"";
     String crossStaff;
     if (staffMove() < 0) {

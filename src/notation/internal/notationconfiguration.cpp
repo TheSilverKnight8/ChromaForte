@@ -70,6 +70,7 @@ static const Settings::Key USER_STYLES_PATH(module_name, "application/paths/mySt
 static const Settings::Key USER_MUSIC_FONTS_PATH(module_name, "application/paths/myMusicFonts");
 
 static const Settings::Key DEFAULT_NOTE_INPUT_METHOD(module_name, "score/defaultInputMethod");
+static const Settings::Key SNAP_SPACING(module_name, "score/snapSpacing");
 
 static const Settings::Key ADD_ACCIDENTAL_ARTICULATIONS_DOTS_TO_NEXT_NOTE_ENTERED(module_name,
                                                                                   "score/addAccidentalDotsArticulationsToNextNoteEntered");
@@ -132,12 +133,12 @@ void NotationConfiguration::init()
         });
     }
 
-    settings()->setDefaultValue(LIGHT_SCORE_BACKGROUND_COLOR, Val(QColor("#BCC1CC")));
+    settings()->setDefaultValue(LIGHT_SCORE_BACKGROUND_COLOR, Val(QColor("#D8CBB6")));
     settings()->valueChanged(LIGHT_SCORE_BACKGROUND_COLOR).onReceive(nullptr, [this](const Val&) {
         m_backgroundChanged.notify();
     });
 
-    settings()->setDefaultValue(DARK_SCORE_BACKGROUND_COLOR, Val(QColor("#27272B")));
+    settings()->setDefaultValue(DARK_SCORE_BACKGROUND_COLOR, Val(QColor("#00152F")));
     settings()->valueChanged(DARK_SCORE_BACKGROUND_COLOR).onReceive(nullptr, [this](const Val&) {
         m_backgroundChanged.notify();
     });
@@ -237,6 +238,11 @@ void NotationConfiguration::init()
     settings()->setDefaultValue(DEFAULT_NOTE_INPUT_METHOD, Val(BY_NOTE_NAME_INPUT_METHOD));
     settings()->valueChanged(DEFAULT_NOTE_INPUT_METHOD).onReceive(this, [this](const Val&) {
         m_defaultNoteInputMethodChanged.notify();
+    });
+
+    settings()->setDefaultValue(SNAP_SPACING, Val(8));
+    settings()->valueChanged(SNAP_SPACING).onReceive(this, [this](const Val&) {
+        m_snapSpacingChanged.notify();
     });
 
     settings()->setDefaultValue(ADD_ACCIDENTAL_ARTICULATIONS_DOTS_TO_NEXT_NOTE_ENTERED, Val(true));
@@ -579,7 +585,7 @@ bool NotationConfiguration::thinNoteInputCursor() const
 
 QColor NotationConfiguration::loopMarkerColor() const
 {
-    return QColor(0x2456AA);
+    return QColor(0x002657);
 }
 
 QColor NotationConfiguration::selectionColor(engraving::voice_idx_t voiceIndex) const
@@ -776,6 +782,21 @@ void NotationConfiguration::setDefaultNoteInputMethod(NoteInputMethod method)
 async::Notification NotationConfiguration::defaultNoteInputMethodChanged() const
 {
     return m_defaultNoteInputMethodChanged;
+}
+
+int NotationConfiguration::snapSpacing() const
+{
+    return settings()->value(SNAP_SPACING).toInt();
+}
+
+void NotationConfiguration::setSnapSpacing(int spacing)
+{
+    settings()->setSharedValue(SNAP_SPACING, Val(spacing));
+}
+
+async::Notification NotationConfiguration::snapSpacingChanged() const
+{
+    return m_snapSpacingChanged;
 }
 
 bool NotationConfiguration::addAccidentalDotsArticulationsToNextNoteEntered() const
