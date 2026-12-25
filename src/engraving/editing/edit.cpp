@@ -701,6 +701,8 @@ Slur* Score::addSlur(ChordRest* firstChordRest, ChordRest* secondChordRest, cons
     if (!secondChordRest) {
         ChordRestNavigateOptions options;
         options.disableOverRepeats = true;
+        options.anyLayer = true;
+        options.afterEnd = true;
         secondChordRest = nextChordRest(firstChordRest, options);
 
         if (!secondChordRest || !secondChordRest->isChord()) {
@@ -2325,11 +2327,11 @@ void Score::cmdAddOttava(OttavaType type)
 {
     const Selection sel = selection();   // copy selection state before the operation.
     // add on each staff if possible
-    if (sel.isRange() && sel.staffStart() != sel.staffEnd() - 1) {
+    if (sel.isRange() && (sel.staffStart() != sel.staffEnd() - 1 || hiddenlayers::enabled())) {
         for (staff_idx_t staffIdx = sel.staffStart(); staffIdx < sel.staffEnd(); ++staffIdx) {
             ChordRest* cr1 = sel.firstChordRest(staffIdx * VOICES);
             ChordRest* cr2 = sel.lastChordRest(staffIdx * VOICES);
-            if (!cr1) {
+            if (!cr1 && !hiddenlayers::enabled()) {
                 continue;
             }
             if (!cr2) {
@@ -2341,11 +2343,15 @@ void Score::cmdAddOttava(OttavaType type)
                 ottava->setPlacement(PlacementV::BELOW);
                 ottava->styleChanged();
             }
-            ottava->setTrack(cr1->track());
-            ottava->setTrack2(cr1->track());
-            ottava->setTick(cr1->tick());
-            ottava->setTick2(cr2->endTick());
+            // With hidden layers the notes may be in any of them: the line covers the selected time
+            ottava->setTrack(staff2track(staffIdx));
+            ottava->setTrack2(staff2track(staffIdx));
+            ottava->setTick(hiddenlayers::enabled() ? sel.tickStart() : cr1->tick());
+            ottava->setTick2(hiddenlayers::enabled() ? sel.tickEnd() : cr2->endTick());
             undoAddElement(ottava);
+            if (sel.staffStart() == sel.staffEnd() - 1 && !noteEntryMode()) {
+                select(ottava, SelectType::SINGLE, 0);
+            }
         }
     } else {
         ChordRest* cr1;
@@ -4336,9 +4342,10 @@ std::vector<Hairpin*> Score::addHairpins(HairpinType type)
     std::vector<Hairpin*> hairpins;
 
     // add hairpin on each staff if possible
-    if (selection().isRange() && selection().staffStart() != selection().staffEnd() - 1) {
+    if (selection().isRange() && (selection().staffStart() != selection().staffEnd() - 1 || hiddenlayers::enabled())) {
         for (staff_idx_t staffIdx = selection().staffStart(); staffIdx < selection().staffEnd(); ++staffIdx) {
-            ChordRest* cr1 = selection().firstChordRest(staffIdx * VOICES);
+            // With hidden layers the notes may be in any of them: the hairpin covers the selected time
+            ChordRest* cr1 = hiddenlayers::enabled() ? nullptr : selection().firstChordRest(staffIdx * VOICES);
             ChordRest* cr2 = selection().lastChordRest(staffIdx * VOICES);
             Hairpin* h = cr1 ? addHairpin(type, cr1, cr2)
                          : addHairpin(type, selection().tickStart(), selection().tickEnd(), staff2track(staffIdx));
@@ -4427,7 +4434,9 @@ void Score::addHairpin(Hairpin* hairpin, ChordRest* cr1, ChordRest* cr2)
             if (segment == startSegment) {
                 continue;
             }
-            if (segment->findAnnotation(ElementType::DYNAMIC, track, track)) {
+            const bool wholeStaff = hiddenlayers::enabled();
+            if (segment->findAnnotation(ElementType::DYNAMIC, wholeStaff ? trackZeroVoice(track) : track,
+                                        wholeStaff ? trackZeroVoice(track) + VOICES - 1 : track)) {
                 endTick = segment->tick();
                 break;
             }
@@ -4454,7 +4463,8 @@ void Score::addHairpinToDynamic(Hairpin* hairpin, Dynamic* dynamic)
 
     Chord* startChord = nullptr;
     for (Segment* segment = dynamicSegment; segment; segment = segment->prev(SegmentType::ChordRest)) {
-        EngravingItem* element = segment->element(track);
+        EngravingItem* element = hiddenlayers::enabled() ? hiddenlayers::closest(segment, dynamic->staffIdx(), nullptr)
+                                 : segment->element(track);
         if (element && element->isChord()) {
             startChord = toChord(element);
             break;

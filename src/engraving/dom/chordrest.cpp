@@ -36,6 +36,7 @@
 #include "figuredbass.h"
 #include "harmony.h"
 #include "harppedaldiagram.h"
+#include "hiddenlayers.h"
 #include "hook.h"
 #include "instrchange.h"
 #include "keysig.h"
@@ -201,7 +202,7 @@ EngravingItem* ChordRest::drop(EditData& data)
         b->setPos(PointF());
         // allow breath marks in voice > 1
         b->setTrack(track());
-        b->setPlacement(isDownTrack(b->track()) ? PlacementV::BELOW : PlacementV::ABOVE);
+        b->setPlacement(hiddenlayers::isLower(this) ? PlacementV::BELOW : PlacementV::ABOVE);
 
         // TODO: insert automatically in all staves?
 
@@ -256,7 +257,7 @@ EngravingItem* ChordRest::drop(EditData& data)
         return nullptr;
 
     case ElementType::FERMATA:
-        e->setPlacement(isDownTrack(track()) ? PlacementV::BELOW : PlacementV::ABOVE);
+        e->setPlacement(hiddenlayers::isLower(this) ? PlacementV::BELOW : PlacementV::ABOVE);
         for (EngravingItem* el: segment()->annotations()) {
             if (el->isFermata() && (el->track() == track())) {
                 if (el->subtype() == e->subtype()) {
@@ -650,6 +651,8 @@ Slur* ChordRest::slur(const ChordRest* secondChordRest) const
     if (secondChordRest == nullptr) {
         ChordRestNavigateOptions options;
         options.disableOverRepeats = true;
+        options.anyLayer = true;
+        options.afterEnd = true;
         secondChordRest = nextChordRest(const_cast<ChordRest*>(this), options);
     }
     int currentTick = tick().ticks();

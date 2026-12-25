@@ -40,6 +40,7 @@
 #include "drumset.h"
 #include "factory.h"
 #include "guitarbend.h"
+#include "hiddenlayers.h"
 #include "hook.h"
 #include "key.h"
 #include "ledgerline.h"
@@ -1548,6 +1549,11 @@ EngravingItem* Chord::drop(EditData& data)
     case ElementType::TREMOLO_TWOCHORD:
     {
         TremoloTwoChord* t = item_cast<TremoloTwoChord*>(e);
+        if (hiddenlayers::appliesTo(score(), staffIdx(), tick()) && !hiddenlayers::secondChordForTremolo(this)) {
+            LOGD("no matching chord for second note of tremolo found");
+            delete e;
+            return 0;
+        }
         Segment* s = segment()->next();
         while (s) {
             if (s->element(track()) && s->element(track())->isChord()) {

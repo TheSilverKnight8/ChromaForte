@@ -26,13 +26,20 @@
 
 #include "engraving/dom/articulation.h"
 #include "engraving/dom/beam.h"
+#include "engraving/dom/breath.h"
 #include "engraving/dom/chord.h"
+#include "engraving/dom/dynamic.h"
 #include "engraving/dom/factory.h"
+#include "engraving/dom/fermata.h"
+#include "engraving/dom/hairpin.h"
 #include "engraving/dom/hiddenlayers.h"
+#include "engraving/dom/line.h"
 #include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
 #include "engraving/dom/mscore.h"
 #include "engraving/dom/note.h"
+#include "engraving/dom/ottava.h"
+#include "engraving/dom/part.h"
 #include "engraving/dom/pitchspelling.h"
 #include "engraving/dom/rest.h"
 #include "engraving/dom/segment.h"
@@ -40,8 +47,10 @@
 #include "engraving/dom/staff.h"
 #include "engraving/dom/system.h"
 #include "engraving/dom/tie.h"
+#include "engraving/dom/tremolotwochord.h"
 #include "engraving/dom/utils.h"
 #include "engraving/editing/undo.h"
+#include "engraving/playback/playbackcontext.h"
 
 #include "utils/scorerw.h"
 
@@ -232,6 +241,37 @@ public:
         score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
         score->deleteItem(item);
         score->endCmd();
+    }
+
+    //! Drops something from a palette on a note
+    EngravingItem* drop(EngravingItem* item, Note* note)
+    {
+        EditData data(nullptr);
+        data.dropElement = item;
+        item->setParent(nullptr);
+        item->setTrack(note->track());
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        EngravingItem* dropped = note->drop(data);
+        if (dropped && dropped->hasVoiceAssignmentProperties()) {
+            dropped->setInitialTrackAndVoiceAssignment(note->track(), false);
+        }
+        score->endCmd();
+        return dropped;
+    }
+
+    Dynamic* addDynamic(DynamicType type, Note* note)
+    {
+        Dynamic* dynamic = Factory::createDynamic(score->dummy()->segment());
+        dynamic->setDynamicType(type);
+        return toDynamic(drop(dynamic, note));
+    }
+
+    void selectRange(const Fraction& from, const Fraction& to, staff_idx_t staffStart, staff_idx_t staffEnd)
+    {
+        score->deselectAll();
+        score->selection().setRange(score->tick2segment(from, true, SegmentType::ChordRest), score->tick2segment(to, true),
+                                    staffStart, staffEnd);
+        score->selection().updateSelectedElements();
     }
 
     void tieFrom(Note* note)
@@ -1196,4 +1236,199 @@ TEST_F(Engraving_HiddenLayersTests, randomTyping)
         score->undoRedo(false, nullptr);
     }
     EXPECT_EQ(seen(score), full);
+}
+
+// --- Written markings (SPEC.md, section 3.5) ---
+
+TEST_F(Engraving_HiddenLayersTests, markingsGoToTheNextNoteOnTheStaff)
+{
+    // The next note after the eighths is in another layer
+    click(Fraction(0, 1), C5, DurationType::V_QUARTER);
+    click(Fraction(0, 1), E4, DurationType::V_EIGHTH);
+    click(Fraction(1, 8), F4, DurationType::V_EIGHTH);
+    click(Fraction(1, 4), G4, DurationType::V_QUARTER);
+    Note* eighth = noteAt(Fraction(1, 8), F4);
+    Note* last = noteAt(Fraction(1, 4), G4);
+    ASSERT_TRUE(eighth && last);
+    ASSERT_NE(eighth->track(), last->track());
+
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    Slur* slur = score->addSlur(eighth->chord(), nullptr, nullptr);
+    Slur* fromQuarter = score->addSlur(noteAt(Fraction(0, 1), C5)->chord(), nullptr, nullptr);
+    score->endCmd();
+    EXPECT_EQ(slur->endCR(), last->chord());
+    EXPECT_EQ(fromQuarter->endCR(), last->chord()); // not to the eighth under it
+    // On the side of the stems: the quarter is the upper note, the eighth the lower
+    EXPECT_TRUE(fromQuarter->up());
+    EXPECT_FALSE(slur->up());
+    EXPECT_EQ(SLine::guessFinalNote(eighth), last); // glissandos
+    checkSaveAndOpen(u"17-slurs");
+}
+
+TEST_F(Engraving_HiddenLayersTests, linesCoverTheSelectedTime)
+{
+    // Layer 0 has a long note that starts before the selection
+    click(Fraction(0, 1), C5, dotted(DurationType::V_HALF));
+    click(Fraction(1, 4), E4, DurationType::V_QUARTER);
+    click(Fraction(1, 2), G4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C3, DurationType::V_WHOLE, 1);
+
+    for (staff_idx_t staves : { 1, 2 }) {
+        selectRange(Fraction(1, 4), Fraction(3, 4), 0, staves);
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        const std::vector<Hairpin*> hairpins = score->addHairpins(HairpinType::CRESC_HAIRPIN);
+        score->endCmd();
+        ASSERT_EQ(hairpins.size(), staves);
+        for (const Hairpin* hairpin : hairpins) {
+            EXPECT_EQ(hairpin->tick(), Fraction(1, 4));
+            EXPECT_EQ(hairpin->tick2(), Fraction(3, 4));
+            EXPECT_EQ(hairpin->track(), staff2track(hairpin->staffIdx()));
+            EXPECT_EQ(hairpin->voiceAssignment(), VoiceAssignment::ALL_VOICE_IN_STAFF);
+        }
+    }
+
+    selectRange(Fraction(1, 4), Fraction(3, 4), 0, 1);
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->cmdAddOttava(OttavaType::OTTAVA_8VA);
+    score->endCmd();
+    int ottavas = 0;
+    for (const auto& [tick, spanner] : score->spannerMap().map()) {
+        if (spanner->isOttava()) {
+            ++ottavas;
+            EXPECT_EQ(spanner->tick(), Fraction(1, 4));
+            EXPECT_EQ(spanner->tick2(), Fraction(3, 4));
+        }
+    }
+    EXPECT_EQ(ottavas, 1);
+
+    selectRange(Fraction(0, 1), Fraction(1, 1), 0, 2);
+    const auto chords = hiddenlayers::outerChords(score->selection(), 0);
+    EXPECT_EQ(chords.first, noteAt(Fraction(0, 1), C5)->chord());
+    EXPECT_EQ(chords.second, noteAt(Fraction(1, 2), G4)->chord());
+}
+
+TEST_F(Engraving_HiddenLayersTests, markingsAboveOrBelow)
+{
+    // Alone on the staff, but not in the first layer
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C5, DurationType::V_EIGHTH);
+    click(Fraction(1, 4), G4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C5, dotted(DurationType::V_QUARTER));
+    Note* upper = noteAt(Fraction(0, 1), C5);
+    Note* lower = noteAt(Fraction(0, 1), E4);
+
+    for (Note* note : { upper, lower }) {
+        Fermata* fermata = Factory::createFermata(score->dummy()->segment());
+        fermata->setSymId(SymId::fermataAbove);
+        const EngravingItem* dropped = drop(fermata, note);
+        ASSERT_TRUE(dropped);
+        EXPECT_EQ(dropped->placement(), note == upper ? PlacementV::ABOVE : PlacementV::BELOW);
+        const EngravingItem* breath = drop(Factory::createBreath(score->dummy()->segment()), note);
+        ASSERT_TRUE(breath);
+        EXPECT_EQ(breath->placement(), note == upper ? PlacementV::ABOVE : PlacementV::BELOW);
+    }
+}
+
+TEST_F(Engraving_HiddenLayersTests, twoNoteTremolo)
+{
+    // The second quarter is in another layer than the first
+    click(Fraction(0, 1), C5, dotted(DurationType::V_HALF));
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    remove(noteAt(Fraction(0, 1), C5));
+    click(Fraction(1, 4), G4, DurationType::V_QUARTER);
+    Note* first = noteAt(Fraction(0, 1), E4);
+    Note* second = noteAt(Fraction(1, 4), G4);
+    ASSERT_TRUE(first && second);
+    ASSERT_NE(first->track(), second->track());
+    const std::vector<std::string> before = seen(score);
+
+    TremoloTwoChord* tremolo = Factory::createTremoloTwoChord(score->dummy()->chord());
+    tremolo->setTremoloType(TremoloType::C16);
+    drop(tremolo, first);
+    ASSERT_TRUE(first->chord()->tremoloTwoChord());
+    EXPECT_EQ(first->chord()->tremoloTwoChord()->chord2(), second->chord());
+    EXPECT_EQ(first->track(), second->track());
+    EXPECT_EQ(notes().size(), 2u);
+    checkRestRule();
+    checkSaveAndOpen(u"18-two-note-tremolo");
+    score->undoRedo(true, nullptr);
+    EXPECT_EQ(seen(score), before);
+    score->undoRedo(false, nullptr);
+    EXPECT_TRUE(first->chord()->tremoloTwoChord());
+
+    // One of them longer: they are no longer a pair
+    setLength(first, DurationType::V_HALF);
+    EXPECT_FALSE(first->chord()->tremoloTwoChord());
+    EXPECT_FALSE(second->chord()->tremoloTwoChord());
+    EXPECT_EQ(notes().size(), 2u);
+    checkRestRule();
+}
+
+TEST_F(Engraving_HiddenLayersTests, extendingToTheNextNote)
+{
+    click(Fraction(0, 1), C5, DurationType::V_WHOLE);
+    click(Fraction(0, 1), E4, DurationType::V_EIGHTH);
+    click(Fraction(0, 1), G4, DurationType::V_EIGHTH);
+    click(Fraction(3, 4), F4, DurationType::V_QUARTER);
+
+    // The whole chord
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->select(noteAt(Fraction(0, 1), E4));
+    score->select(noteAt(Fraction(0, 1), G4), SelectType::ADD);
+    score->cmdExtendToNextNote();
+    score->endCmd();
+    EXPECT_EQ(noteAt(Fraction(0, 1), E4)->chord()->ticks(), Fraction(3, 4));
+    EXPECT_EQ(noteAt(Fraction(0, 1), G4)->chord()->ticks(), Fraction(3, 4));
+    EXPECT_EQ(notes().size(), 4u);
+    checkRestRule();
+    score->undoRedo(true, nullptr);
+
+    // One note of it: the rest of the time is tied to it
+    score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+    score->select(noteAt(Fraction(0, 1), E4));
+    score->cmdExtendToNextNote();
+    score->endCmd();
+    EXPECT_EQ(noteAt(Fraction(0, 1), G4)->chord()->ticks(), Fraction(1, 8));
+    ASSERT_TRUE(noteAt(Fraction(0, 1), E4)->tieFor());
+    EXPECT_FALSE(noteAt(Fraction(0, 1), G4)->tieFor());
+    EXPECT_EQ(noteAt(Fraction(0, 1), E4)->lastTiedNote()->chord()->endTick(), Fraction(3, 4));
+    checkRestRule();
+    checkSaveAndOpen(u"19-extended");
+}
+
+TEST_F(Engraving_HiddenLayersTests, everyStaffHasItsOwnDynamics)
+{
+    using muse::mpe::dynamicLevelFromType;
+    using Level = muse::mpe::DynamicType;
+    click(Fraction(0, 1), C5, DurationType::V_WHOLE);
+    click(Fraction(0, 1), E4, DurationType::V_QUARTER);
+    click(Fraction(1, 4), F4, DurationType::V_QUARTER);
+    click(Fraction(1, 2), G4, DurationType::V_QUARTER);
+    click(Fraction(0, 1), C3, DurationType::V_WHOLE, 1);
+    Note* top = noteAt(Fraction(1, 4), F4);
+    ASSERT_NE(track2voice(top->track()), 0);
+
+    // Dropped on a note of any layer: all notes of the staff, and only of this staff
+    Dynamic* f = addDynamic(DynamicType::F, top);
+    ASSERT_TRUE(f);
+    EXPECT_EQ(f->track(), 0);
+    EXPECT_EQ(f->voiceAssignment(), VoiceAssignment::ALL_VOICE_IN_STAFF);
+    addDynamic(DynamicType::P, noteAt(Fraction(0, 1), C3, 1));
+
+    auto level = [this](staff_idx_t staffIdx, voice_idx_t layer, const Fraction& tick) {
+        PlaybackContext ctx;
+        ctx.update(score->parts().front()->id(), score, false);
+        return ctx.appliableDynamicLevel(staff2track(staffIdx, layer), tick.ticks());
+    };
+    for (voice_idx_t layer = 0; layer < VOICES; ++layer) {
+        EXPECT_EQ(level(0, layer, Fraction(0, 1)), dynamicLevelFromType(Level::Natural));
+        EXPECT_EQ(level(0, layer, Fraction(1, 4)), dynamicLevelFromType(Level::f));
+        EXPECT_EQ(level(1, layer, Fraction(1, 4)), dynamicLevelFromType(Level::p));
+    }
+    checkSaveAndOpen(u"20-dynamics");
+
+    // The option for both staves
+    f->undoChangeProperty(Pid::VOICE_ASSIGNMENT, VoiceAssignment::ALL_VOICE_IN_INSTRUMENT);
+    EXPECT_EQ(level(0, 0, Fraction(1, 4)), dynamicLevelFromType(Level::f));
+    EXPECT_EQ(level(1, 0, Fraction(1, 4)), dynamicLevelFromType(Level::f));
 }

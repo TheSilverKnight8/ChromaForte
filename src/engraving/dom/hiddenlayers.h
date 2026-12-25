@@ -31,8 +31,10 @@ class ChordRest;
 class EngravingItem;
 class InputState;
 class Measure;
+class Note;
 class Score;
 class Segment;
+class Selection;
 
 //! Hidden layers: the user never sees, picks or manages voices (SPEC.md, section 3).
 //!
@@ -96,6 +98,17 @@ track_idx_t trackForNewNote(const Score* score, staff_idx_t staffIdx, const Frac
 //! Before a note is made longer: puts it in a layer where nothing is in its way, so that the notes it reaches stay.
 //! False when all layers are taken.
 bool makeRoomToLengthen(Chord* chord, const Fraction& ticks);
+
+//! Makes notes last until the next note on the staff. Returns the notes added after a barline or for a part of a chord.
+std::vector<Note*> extendToNextNote(Chord* chord, const std::vector<Note*>& notes);
+
+// --- Markings ---
+
+//! The first and last chords of a range on this staff, whatever layers they are in: where a slur over the range goes
+std::pair<Chord*, Chord*> outerChords(const Selection& range, staff_idx_t staffIdx);
+
+//! The second chord for a two-note tremolo, put in the same layer as the first. Undoable. nullptr if there is none.
+Chord* secondChordForTremolo(Chord* first);
 
 //! Puts the input cursor at a time, also when nothing starts there yet
 void setInputTick(InputState& is, const Score* score, const Fraction& tick);

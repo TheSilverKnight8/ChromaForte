@@ -3552,6 +3552,27 @@ void Score::cmdExtendToNextNote()
     const std::vector<Note*> initialSelection = selection().noteList();
 
     for (ChordRest* cr : getSelectedChordRests()) {
+        if (hiddenlayers::appliesTo(this, cr->staffIdx(), cr->tick())) {
+            if (cr->isRest() || cr->isGrace()) {
+                continue;
+            }
+            std::vector<Note*> notes;
+            for (Note* note : toChord(cr)->notes()) {
+                if (muse::contains(initialSelection, note)) {
+                    notes.push_back(note);
+                    if (LaissezVib* lv = note->laissezVib()) {
+                        undoRemoveElement(lv);
+                    }
+                }
+            }
+            const std::vector<Note*> added = hiddenlayers::extendToNextNote(toChord(cr), notes);
+            notes.insert(notes.end(), added.begin(), added.end());
+            for (Note* note : notes) {
+                toSelect.push_back(note);
+                endTick = std::max(endTick, note->chord()->endTick());
+            }
+            continue;
+        }
         ChordRest* ncr = nextChordRest(cr);
         if (cr->isRest() || cr->isGrace() || cr->endTick() == this->endTick() || (ncr && ncr->isChord() && cr->endTick() == ncr->tick())) {
             continue;
