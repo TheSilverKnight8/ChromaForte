@@ -75,6 +75,10 @@ jobs:
     if: ${{ !cancelled() && needs.build.result != 'failure' }}
     runs-on: macos-26
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1-update, 2-unsaved, 3-none]
     steps:
       - uses: actions/checkout@v6
       - name: Get the app
@@ -85,10 +89,11 @@ jobs:
           if [ "${{ needs.build.result }}" != success ]; then RUN=$(cat .github/rehearsal/run.txt); fi
           gh run download "$RUN" -n rehearsal-app -D dl; ls -l dl
       - name: Try the update
-        run: bash .github/rehearsal/try.sh
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: shots-${{ github.run_id }}
-          path: shots/
-          retention-days: 3
+        run: bash .github/rehearsal/try.sh ${{ matrix.part }}
+      - name: Screenshots
+        if: always()
+        run: |
+          for F in shots/*.png; do
+            sips -s format jpeg -s formatOptions 45 -Z 1100 "$F" --out shot.jpg > /dev/null
+            base64 -i shot.jpg | tr -d '\n' | fold -w 4000 | sed "s|^|S64 $(basename "$F" .png) |"; echo
+          done

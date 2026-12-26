@@ -17,10 +17,9 @@ click() { # button, seconds
   say "no button '$1'"; ui "$(pid)" list; shot "missing"; return 1
 }
 wait_version() { for I in $(seq 1 "$1"); do [ "$(version 2>/dev/null)" = 999 ] && return 0; sleep 1; done; return 1; }
+setup_done() { click Finish 40; sleep 3; } # the first launch setup
 logs() { log show --last 10m --style compact --predicate 'process == "mscore" OR process == "Autoupdate" OR process == "Updater"' 2>/dev/null | grep -i "sparkle" | tail -40; find ~/Library -name "MuseScore_*.log" -o -name "Chromaforte*.log" 2>/dev/null | tail -1 | xargs -I{} grep -i "sparkle" {} || true; }
 
-mkdir -p ~/.config/Chromaforte
-printf '[application]\nhasCompletedFirstLaunchSetup=true\n' > ~/.config/Chromaforte/ChromaforteDevelopment.ini
 
 cp dl/Chromaforte-*.dmg srv/new.dmg
 cp dl/update_public_key.txt buildscripts/packaging/macOS/
@@ -41,6 +40,6 @@ install_old() {
   codesign --verify --deep --strict $APP && say "old copy installed, version $(version)"
 }
 FAIL=0
-for PART in .github/rehearsal/part-*.sh; do say "#### $PART"; source "$PART" || { FAIL=1; say "FAILED $PART"; logs; }; done
+PART=.github/rehearsal/part-$1.sh; say "#### $PART"; source "$PART" || { FAIL=1; say "FAILED $PART"; logs; }
 cat shots/server.log
 exit $FAIL
