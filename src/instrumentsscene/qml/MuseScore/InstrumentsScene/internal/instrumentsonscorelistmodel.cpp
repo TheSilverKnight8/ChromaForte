@@ -133,9 +133,19 @@ int InstrumentsOnScoreListModel::currentOrderIndex() const
 
 void InstrumentsOnScoreListModel::load()
 {
+    load(context()->currentMasterNotation(), context()->currentNotation());
+}
+
+//! Chromaforte: another score can be open in a tab
+void InstrumentsOnScoreListModel::loadForNewScore()
+{
+    load(nullptr, nullptr);
+}
+
+void InstrumentsOnScoreListModel::load(const IMasterNotationPtr& master, const INotationPtr& notation)
+{
     TRACEFUNC;
 
-    IMasterNotationPtr master = context()->currentMasterNotation();
     auto parts = master ? master->parts()->partList() : NotifyList<const Part*>();
 
     QList<Item*> instruments;
@@ -155,7 +165,7 @@ void InstrumentsOnScoreListModel::load()
 
     setItems(instruments);
 
-    loadOrders();
+    loadOrders(notation);
 
     if (instruments.isEmpty()) {
         // A new score starts with a piano
@@ -163,7 +173,7 @@ void InstrumentsOnScoreListModel::load()
     }
 }
 
-void InstrumentsOnScoreListModel::loadOrders()
+void InstrumentsOnScoreListModel::loadOrders(const INotationPtr& notation)
 {
     TRACEFUNC;
 
@@ -174,7 +184,6 @@ void InstrumentsOnScoreListModel::loadOrders()
         m_scoreOrders.push_back(custom);
     }
 
-    INotationPtr notation = context()->currentNotation();
     ScoreOrder currentOrder = notation ? notation->parts()->scoreOrder() : m_scoreOrders[0];
     bool orderCustomized = currentOrder.customized;
 

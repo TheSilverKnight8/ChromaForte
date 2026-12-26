@@ -52,6 +52,7 @@ public:
     int currentOrderIndex() const;
 
     Q_INVOKABLE void load();
+    Q_INVOKABLE void loadForNewScore();
     Q_INVOKABLE void addInstruments(const QStringList& instrumentIdList);
 
     Q_INVOKABLE QVariant currentOrder() const;
@@ -65,6 +66,7 @@ signals:
     void currentOrderChanged();
 
 private:
+    void load(const notation::IMasterNotationPtr& master, const notation::INotationPtr& notation);
     class InstrumentItem;
 
     enum Roles {
@@ -73,7 +75,7 @@ private:
         RoleIsSoloist
     };
 
-    void loadOrders();
+    void loadOrders(const notation::INotationPtr& notation);
 
     int resolveInstrumentSequenceNumber(const muse::String& instrumentId) const;
     void updateInstrumentsOrder();

@@ -78,7 +78,7 @@ Item {
     }
 
     Component.onCompleted: {
-        theInstrumentsOnScoreModel.load()
+        theInstrumentsOnScoreModel.loadForNewScore()
     }
 
     InstrumentsOnScoreListModel {
