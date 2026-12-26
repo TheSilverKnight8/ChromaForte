@@ -2,7 +2,7 @@
 
 A piano score editor in which a staff can hold several layers of notes that look like one.
 
-**Download for Mac:** [Chromaforte 0.9.0](https://github.com/TheSilverKnight8/ChromaForte/releases/download/v0.9.0-build48/Chromaforte-0.9.0.dmg) (373 MB) · [all versions](https://github.com/TheSilverKnight8/ChromaForte/releases)
+**Download for Mac:** [Chromaforte 0.10.0](https://github.com/TheSilverKnight8/ChromaForte/releases/download/v0.10.0-build50/Chromaforte-0.10.0.dmg) (374 MB) · [all versions](https://github.com/TheSilverKnight8/ChromaForte/releases)
 
 Chromaforte is a modified version of [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.8. It is not made or supported by MuseScore. Like MuseScore Studio, it is free software under the [GNU General Public License, version 3](LICENSE.txt).
 
