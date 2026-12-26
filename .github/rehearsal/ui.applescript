@@ -39,6 +39,15 @@ on run argv
 				set out to out & (name of m) & linefeed
 			end repeat
 			return out
+		else if verb is "front" then
+			set frontmost of p to true
+			return "front"
+		else if verb is "command" then
+			keystroke (item 3 of argv) using command down
+			return "pressed"
+		else if verb is "code" then
+			key code ((item 3 of argv) as integer)
+			return "pressed"
 		else if verb is "choose" then
 			click (first menu item of menu 1 of menu bar item 2 of menu bar 1 of p whose name starts with (item 3 of argv))
 			return "chosen"
