@@ -71,7 +71,9 @@ void NotationSwitchListModel::onCurrentNotationChanged()
     }
 
     int currentNotationIndex = m_notations.indexOf(notation);
-    emit currentNotationIndexChanged(currentNotationIndex);
+    if (currentNotationIndex != -1) {
+        emit currentNotationIndexChanged(currentNotationIndex);
+    }
 }
 
 void NotationSwitchListModel::loadNotations()
@@ -130,6 +132,7 @@ void NotationSwitchListModel::listenNotationOpeningStatus(INotationPtr notation)
             beginInsertRows(QModelIndex(), notationIndex, notationIndex);
             m_notations.insert(notationIndex, notation);
             endInsertRows();
+            onCurrentNotationChanged();
         } else {
             int notationIndex = m_notations.indexOf(notation);
             if (notationIndex == -1) {
@@ -139,6 +142,7 @@ void NotationSwitchListModel::listenNotationOpeningStatus(INotationPtr notation)
             beginRemoveRows(QModelIndex(), notationIndex, notationIndex);
             m_notations.removeAt(notationIndex);
             endRemoveRows();
+            onCurrentNotationChanged();
         }
     }, Asyncable::Mode::SetReplace);
 }

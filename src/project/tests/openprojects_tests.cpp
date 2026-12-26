@@ -108,6 +108,7 @@ protected:
     ScorePtr makeScore(const std::string& path, bool isNew = false)
     {
         ScorePtr s = std::make_shared<Score>();
+        m_scores.push_back(s);
         Score* score = s.get();
         score->path = path;
         score->isNew = isNew;
@@ -152,6 +153,7 @@ protected:
         return result;
     }
 
+    std::vector<ScorePtr> m_scores; // what the mocks use
     std::shared_ptr<NiceMock<ProjectConfigurationMock> > m_configuration;
     std::shared_ptr<NiceMock<io::FileSystemMock> > m_fileSystem;
     std::shared_ptr<mu::context::GlobalContext> m_globalContext;

@@ -37,6 +37,7 @@ class NotationSwitchListModel : public QAbstractListModel, public muse::Contexta
     Q_OBJECT
     QML_ELEMENT;
 
+public:
     muse::ContextInject<context::IGlobalContext> context = { this };
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };
     muse::ContextInject<project::IProjectFilesController> projectFilesController = { this };

@@ -244,6 +244,8 @@ private:
     int m_sequenceRequest = 0;
     notation::INotationPlaybackPtr m_sequencePlayback; // of the score that the sequence is for
     project::IProjectAudioSettingsPtr m_sequenceAudioSettings;
+    bool m_isFirstSoundSetup = false; // the score had no sounds of its own yet
+    std::vector<std::weak_ptr<project::IProjectAudioSettings> > m_unfinishedFirstSoundSetups;
 
     muse::async::Notification m_currentSequenceIdChanged;
     muse::midi::tick_t m_currentTick = 0;

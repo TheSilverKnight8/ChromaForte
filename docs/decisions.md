@@ -442,6 +442,25 @@ These take the place of the calls in Stage 7, except for where the panel is and 
 | Notes beyond the 88 keys | The keyboard gets longer for a piece that has them. |
 | How it stays smooth | The audio engine sends its place about 40 times a second. Between two of them the notes go on by the screen's own clock. |
 
+## Tabs for scores (Caleb, December 2026)
+
+MuseScore opens a new window for every score. Caleb asked for a way without all these windows and chose tabs: each score gets a tab in the same window, all of them stay open with their own undo history, and playback stops when another tab is chosen.
+
+## Claude Code's calls for the tabs (revisable)
+
+| Item | Choice |
+| --- | --- |
+| Where the tabs are | In MuseScore's own row of tabs above the score, which was there for parts. It is in the Score tab and in the Performance tab. |
+| Parts | Next to their score. Going back to a score shows the part that was open there. |
+| Opening a file that is open already | Goes to its tab. |
+| Closing the tab that is shown | The next one is shown, or the last one. Home comes when no score is left. |
+| Closing a tab in the background | The score that is shown stays. If the other one has changes, it is shown while the question about saving is there. |
+| Quitting with several changed scores | Every one is shown with its question, first the one that is open now. Cancel at any of them keeps all scores open. |
+| "Close other tabs" of a part | Its score stays too, as before. |
+| Playback position | Goes to the start when another score is chosen. |
+| After a crash | All scores that were open come back. Every new score that has never been saved has its own recovery file; MuseScore has one for each window. |
+| Sounds | Only the score that is shown has its instruments loaded, so ten open scores don't need ten times the memory. |
+
 ## Known limits
 
 - The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.

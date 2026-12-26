@@ -1069,6 +1069,9 @@ void PlaybackController::resetCurrentSequence()
         m_sequencePlayback = nullptr;
     }
     if (m_sequenceAudioSettings) {
+        if (m_isFirstSoundSetup && m_loadingTrackCount > 0) {
+            m_unfinishedFirstSoundSetups.push_back(m_sequenceAudioSettings);
+        }
         m_sequenceAudioSettings->auxSoloMuteStateChanged().disconnect(this);
         m_sequenceAudioSettings = nullptr;
     }
@@ -1441,8 +1444,15 @@ void PlaybackController::setupSequenceTracks()
         return;
     }
 
-    const bool projectHadNoAudioSettings = !audioSettings()->hasAnyAudioSettings();
+    // Chromaforte: when another score was chosen before all sounds were there, the rest is not a change of the score
+    const bool isUnfinished = muse::remove_if(m_unfinishedFirstSoundSetups,
+                                              [settings = audioSettings()](const std::weak_ptr<mu::project::IProjectAudioSettings>& other) {
+        return other.lock() == settings;
+    });
 
+    const bool projectHadNoAudioSettings = isUnfinished || !audioSettings()->hasAnyAudioSettings();
+
+    m_isFirstSoundSetup = projectHadNoAudioSettings;
     m_loadingTrackCount = 0;
 
     InstrumentTrackIdSet trackIdSet = notationPlayback()->existingTrackIdSet();

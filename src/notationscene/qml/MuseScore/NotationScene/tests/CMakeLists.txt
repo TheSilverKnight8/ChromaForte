@@ -27,11 +27,13 @@ set(MODULE_TEST_SRC
     ${CMAKE_CURRENT_LIST_DIR}/mocks/controlledviewmock.h
 
     ${CMAKE_CURRENT_LIST_DIR}/environment.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/notationswitchlistmodel_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/notationviewinputcontroller_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/pianorollnotes_tests.cpp
 )
 
 set(MODULE_TEST_LINK
+    context
     engraving
     muse::mpe
     notationscene_qml
