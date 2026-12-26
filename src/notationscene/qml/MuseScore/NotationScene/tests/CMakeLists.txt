@@ -33,7 +33,12 @@ set(MODULE_TEST_SRC
 
 set(MODULE_TEST_LINK
     engraving
+    muse::mpe
     notationscene_qml
+)
+
+set(MODULE_TEST_INCLUDE
+    ${MUSE_FRAMEWORK_SRC_PATH}/mpe
 )
 
 set(MODULE_TEST_DATA_ROOT ${CMAKE_CURRENT_LIST_DIR})

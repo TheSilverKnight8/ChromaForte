@@ -13,7 +13,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 5. **Sound** (SPEC 4). **(done, merged)**
 6. **Performance editor** (SPEC 5). **(done, merged)**
 7. **Piano roll** (SPEC 6). **(done, merged)**
-8. **Tuning** from Caleb's use. **(in progress)**
+8. **Tuning** from Caleb's use. **(done, merged)**
+
+After the stages, on Caleb's request:
+
+- **Falling notes** in the piano roll. **(waiting for Caleb's test)**
 
 ## Caleb's answers
 
@@ -59,6 +63,12 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 8: the number of a tuplet when its notes overlap | One for each side, above and below. Never two on the same side. |
 | Stage 8: typing a note of another length in the middle of a tuplet | It goes in alongside, as everywhere else. |
 | Stage 8 | Approved: "Merge Stage 8". |
+| Falling notes | "could we make the piano roll like the piano roll option on MuseHub where the notes fall vertically onto the keys and the keys light up?" |
+| Falling notes: the sideways piano roll of Stage 7 | Replaced. |
+| Falling notes: colors | One for each hand. Upper staff navy, lower staff red, and each key lights up in its note's color. |
+| Falling notes: as played or as written | As played: trills, rolled chords, staccato and repeats fall as they are heard. |
+| Falling notes: how much of the keyboard shows | All 88 keys. |
+| Falling notes: where | Both in the Score tab and in the Performance tab. Each shows what is heard there, so changes from the Performance tab show only in that tab. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -370,6 +380,8 @@ The random marking test found these with hidden layers on. It adds, moves and de
 
 ## Claude Code's calls in Stage 7 (revisable)
 
+The piano roll has changed since then: see the falling notes further down.
+
 | Item | Choice |
 | --- | --- |
 | Where it is | A panel below the sheet music in the Score tab: View > Piano roll. Like the other panels it can be made higher, moved or closed. It has no key of its own; one can be set in Preferences > Shortcuts. |
@@ -411,6 +423,24 @@ The random marking test found these with hidden layers on. It adds, moves and de
 
 - A new tuplet under a note of the same written length could not be filled: the first note typed into it with the keyboard took the place of the other note.
 - An ornament at the very start of a piece could begin before the piece does.
+
+## Claude Code's calls for the falling notes (revisable)
+
+These take the place of the calls in Stage 7, except for where the panel is and that clicking in it does nothing.
+
+| Item | Choice |
+| --- | --- |
+| How fast the notes fall | At an even speed, so a note is as high as it is long in time. In a slower tempo the same note is higher. Ctrl (Cmd on a Mac) and scrolling, or pinching, makes them closer or wider apart. |
+| Colors on a dark background | Bright blue in place of navy, which could not be seen there. Black keys that the upper staff plays light up in the same bright blue in every theme, because the black keys themselves are navy. |
+| Three staves (organ) | The first staff is navy, the others are red. |
+| Selected notes | An outline in the note's own color, light inside. |
+| While nothing is playing | The keys show what sounds at the playback position. Selecting a note goes to it, and scrolling goes through the piece. |
+| The same key again right away | It goes dark for a moment (at most 0.06 seconds), so that both strikes can be seen. |
+| Bar lines | They fall with the notes, with the bar number at the left. In a repeat it says which time it is, as in the Performance tab. |
+| The sustain pedal | Does not keep the keys lit: they show what the fingers do. The sostenuto pedal does keep its keys lit, because the app plays it as longer notes. |
+| Chord symbols | Not shown, also when they are played. |
+| Notes beyond the 88 keys | The keyboard gets longer for a piece that has them. |
+| How it stays smooth | The audio engine sends its place about 40 times a second. Between two of them the notes go on by the screen's own clock. |
 
 ## Known limits
 

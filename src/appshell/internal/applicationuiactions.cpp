@@ -201,7 +201,7 @@ const UiActionList ApplicationUiActions::m_actions = {
              Checkable::Yes
              ),
     UiAction("toggle-piano-roll",
-             mu::context::UiCtxProjectOpened,
+             mu::context::UiCtxProjectOrPerformanceOpened,
              mu::context::CTX_ANY,
              TranslatableString("action", "Piano &roll"),
              TranslatableString("action", "Show/hide piano roll"),

@@ -44,6 +44,7 @@ struct ArrangementContext
     voice_layer_idx_t voiceLayerIndex = 0;
     staff_layer_idx_t staffLayerIndex = 0;
     double bps = 0.0;
+    const void* source = nullptr; //! Chromaforte: which note of the score it is. Only to compare with, the note may be gone.
 
     bool hasStart() const
     {
@@ -143,6 +144,11 @@ struct NoteEvent
     const PitchContext& pitchCtx() const
     {
         return m_pitchCtx;
+    }
+
+    void setSource(const void* source)
+    {
+        m_arrangementCtx.source = source;
     }
 
     const ExpressionContext& expressionCtx() const

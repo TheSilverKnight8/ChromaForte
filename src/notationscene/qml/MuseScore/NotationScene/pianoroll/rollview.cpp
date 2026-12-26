@@ -25,6 +25,8 @@
 
 #include "engraving/dom/measure.h"
 
+#include "pianorollnotes.h"
+
 #include "translation.h"
 
 using namespace mu::notation;
@@ -35,12 +37,6 @@ using namespace muse::ui;
 static constexpr double MAX_ROW_HEIGHT = 16.0;
 static constexpr double MIN_SCALE = 8.0 / Constants::DIVISION; // pixels in a tick
 static constexpr double MAX_SCALE = 800.0 / Constants::DIVISION;
-
-static bool isBlackKey(int pitch)
-{
-    static constexpr bool IS_BLACK[12] { false, true, false, true, false, false, true, false, true, false, true, false };
-    return IS_BLACK[((pitch % 12) + 12) % 12];
-}
 
 RollView::RollView(double minRowHeight, QQuickItem* parent)
     : muse::uicomponents::QuickPaintedView(parent), muse::Contextable(muse::iocCtxForQmlObject(this)), m_minRowHeight(minRowHeight)

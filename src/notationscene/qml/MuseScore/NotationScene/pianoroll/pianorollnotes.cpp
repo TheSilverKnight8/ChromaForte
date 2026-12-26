@@ -19,111 +19,121 @@
 #include "pianorollnotes.h"
 
 #include <algorithm>
-#include <numeric>
+#include <cmath>
+#include <unordered_map>
 
-#include "engraving/dom/chord.h"
+#include "engraving/dom/masterscore.h"
 #include "engraving/dom/measure.h"
-#include "engraving/dom/note.h"
-#include "engraving/dom/score.h"
-#include "engraving/dom/segment.h"
+#include "engraving/dom/part.h"
+#include "engraving/dom/repeatlist.h"
 #include "engraving/dom/staff.h"
-#include "engraving/dom/tie.h"
+#include "engraving/performance/performance.h"
+
+#include "translation.h"
 
 using namespace mu::notation;
 using namespace mu::engraving;
+using namespace muse;
 
-//! The tied note that goes on where this one ends. A tie into a repeated section ends somewhere else.
-static const Note* continuation(const Note* note)
+static constexpr double MICROSECONDS = 1000000.0;
+static constexpr double RELEASE = 0.06; // seconds between two strikes of a key, at most
+static constexpr double SAME_TIME = 0.01;
+
+bool mu::notation::isBlackKey(int pitch)
 {
-    const Tie* tie = note->tieFor();
-    const Note* next = tie ? tie->endNote() : nullptr;
-    if (!next || next == note || note->chord()->isGrace() || next->chord()->isGrace()) {
-        return nullptr;
-    }
-    return next->chord()->tick() == note->chord()->endTick() ? next : nullptr;
+    static constexpr bool IS_BLACK[12] { false, true, false, true, false, false, true, false, true, false, true, false };
+    return IS_BLACK[((pitch % 12) + 12) % 12];
 }
 
-static bool isContinuation(const Note* note)
+static bool isLowerStaff(const MasterScore* score, staff_idx_t staffIdx)
 {
-    const Tie* tie = note->tieBack();
-    const Note* previous = tie ? tie->startNote() : nullptr;
-    return previous && continuation(previous) == note;
+    const Staff* staff = score->staff(staffIdx);
+    return staff && staff->part() && staff->part()->staff(0) != staff;
 }
 
-PianoRollNotes PianoRollNotes::fromScore(const Score* score)
+PianoRollNotes PianoRollNotes::fromPlayback(const MasterScore* score, const std::vector<const mpe::PlaybackEventsMap*>& tracks)
 {
     PianoRollNotes result;
-    std::vector<std::vector<const Note*> > written; // the notes of each bar
+    if (!score) {
+        return result;
+    }
 
-    const auto add = [&](const Note* note, int from, int to) {
-        result.notes.push_back({ note->ppitch(), from, to });
-        written.push_back({ note });
-    };
-
-    // Grace notes have no time of their own in the score. As they are played: on the beat, or at the end of the note before.
-    const auto addGraceNotes = [&](const GraceNotesGroup& graceNotes, const Chord* chord, bool isBefore) {
-        if (graceNotes.empty()) {
-            return;
-        }
-        const int count = int(graceNotes.size());
-        const bool isShort = isBefore && (count > 1 || graceNotes.front()->noteType() == NoteType::ACCIACCATURA);
-        int length = chord->actualTicks().ticks() / 2 / count;
-        if (isShort) {
-            length = std::min(length, Constants::DIVISION / 8);
-        }
-        for (const Chord* grace : graceNotes) {
-            length = std::min(length, grace->ticks().ticks());
-        }
-        length = std::max(length, 1);
-        int tick = isBefore ? chord->tick().ticks() : chord->endTick().ticks() - count * length;
-        for (const Chord* grace : graceNotes) {
-            for (const Note* note : grace->notes()) {
-                add(note, tick, tick + length);
-            }
-            tick += length;
-        }
-    };
-
-    for (const Measure* measure = score ? score->firstMeasure() : nullptr; measure; measure = measure->nextMeasure()) {
-        for (const Segment* segment = measure->first(SegmentType::ChordRest); segment;
-             segment = segment->next(SegmentType::ChordRest)) {
-            for (track_idx_t track = 0; track < score->ntracks(); ++track) {
-                const EngravingItem* element = segment->element(track);
-                if (!element || !element->isChord() || element->staff()->isDrumStaff(segment->tick())) {
+    for (const mpe::PlaybackEventsMap* track : tracks) {
+        for (const auto& [chordTime, events] : *track) {
+            for (const mpe::PlaybackEvent& event : events) {
+                const mpe::NoteEvent* played = std::get_if<mpe::NoteEvent>(&event);
+                if (!played || !played->arrangementCtx().hasStart() || !played->arrangementCtx().hasEnd()) {
                     continue;
                 }
-                const Chord* chord = toChord(element);
-                addGraceNotes(chord->graceNotesBefore(), chord, true);
-                addGraceNotes(chord->graceNotesAfter(), chord, false);
-                for (const Note* note : chord->notes()) {
-                    if (isContinuation(note)) {
-                        continue;
-                    }
-                    add(note, chord->tick().ticks(), chord->endTick().ticks());
-                    for (const Note* next = continuation(note); next; next = continuation(next)) {
-                        result.notes.back().to = next->chord()->endTick().ticks();
-                        written.back().push_back(next);
-                    }
-                }
+                const mpe::ArrangementContext& arrangement = played->arrangementCtx();
+
+                PianoRollNote note;
+                note.pitch = int(std::lround(mpe::ZERO_PITCH_LEVEL_MIDI_EQUIVALENT
+                                             + played->pitchCtx().nominalPitchLevel / double(mpe::PITCH_LEVEL_STEP)));
+                note.from = arrangement.actualTimestamp / MICROSECONDS;
+                note.to = note.from + arrangement.actualDuration / MICROSECONDS;
+                note.release = note.to;
+                note.chordTime = chordTime / MICROSECONDS;
+                note.isLowerStaff = isLowerStaff(score, arrangement.staffLayerIndex);
+                note.source = arrangement.source;
+                result.notes.push_back(note);
+                result.longest = std::max(result.longest, note.to - note.from);
+                result.end = std::max(result.end, note.to);
             }
         }
     }
 
-    std::vector<size_t> order(result.notes.size());
-    std::iota(order.begin(), order.end(), 0);
-    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
-        const PianoRollNote& first = result.notes[a];
-        const PianoRollNote& second = result.notes[b];
-        return first.to - first.from > second.to - second.from;
+    std::stable_sort(result.notes.begin(), result.notes.end(), [](const PianoRollNote& a, const PianoRollNote& b) {
+        return a.from < b.from;
     });
-    std::vector<PianoRollNote> sorted;
-    sorted.reserve(order.size());
-    for (const size_t index : order) {
-        for (const Note* note : written[index]) {
-            result.indexes[note] = sorted.size();
+
+    std::unordered_map<int, double> nextStrikes;
+    for (auto it = result.notes.rbegin(); it != result.notes.rend(); ++it) {
+        const auto next = nextStrikes.find(it->pitch);
+        if (next != nextStrikes.end() && next->second > it->from + SAME_TIME) {
+            const double latest = next->second - std::min(RELEASE, (next->second - it->from) * 0.3);
+            it->release = std::min(it->release, latest);
         }
-        sorted.push_back(result.notes[index]);
+        nextStrikes[it->pitch] = it->from;
     }
-    result.notes = std::move(sorted);
+    return result;
+}
+
+std::vector<const PianoRollNote*> PianoRollNotes::between(double from, double to) const
+{
+    std::vector<const PianoRollNote*> result;
+    const auto first = std::lower_bound(notes.begin(), notes.end(), from - longest, [](const PianoRollNote& note, double time) {
+        return note.from < time;
+    });
+    for (auto it = first; it != notes.end() && it->from < to; ++it) {
+        if (it->to > from) {
+            result.push_back(&*it);
+        }
+    }
+    return result;
+}
+
+std::vector<PianoRollLine> mu::notation::pianoRollLines(const MasterScore* score)
+{
+    std::vector<PianoRollLine> result;
+    if (!score) {
+        return result;
+    }
+    const RepeatList& repeats = score->repeatList();
+    for (const PerformanceTimeline::Bar& bar : repeats.timeline().bars()) {
+        QString label;
+        if (!bar.measure->irregular()) { // a pickup measure has no number of its own, as in the sheet music
+            label = QString::number(bar.measure->no() + 1);
+            if (bar.pass > 1) {
+                //: A measure that is played again: its number, and how many times it has been played by then
+                label = qtrc("performance", "%1 (time %2)").arg(label).arg(bar.pass);
+            }
+        }
+        const int beat = std::max(Fraction(1, std::max(bar.measure->timesig().denominator(), 1)).ticks(), 1);
+        for (int tick = 0; tick < bar.ticks; tick += beat) {
+            result.push_back({ repeats.utick2utime(bar.utick + tick), tick == 0, tick == 0 ? label : QString() });
+        }
+    }
+    result.push_back({ repeats.utick2utime(repeats.timeline().ticks()), true, QString() });
     return result;
 }

@@ -30,8 +30,8 @@ class Measure;
 }
 
 namespace mu::notation {
-//! Chromaforte: what the lower half of the Performance tab (SPEC 5) and the piano roll (SPEC 6) have in common:
-//! a row for each key of the piano, time from left to right in ticks, the bar numbers on top, scrolling and zoom.
+//! Chromaforte: what the lower half of the Performance tab (SPEC 5) is drawn on: a row for each key of the piano,
+//! time from left to right in ticks, the bar numbers on top, scrolling and zoom.
 class RollView : public muse::uicomponents::QuickPaintedView, public muse::Contextable
 {
     Q_OBJECT

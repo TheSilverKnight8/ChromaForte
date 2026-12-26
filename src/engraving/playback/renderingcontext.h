@@ -136,15 +136,17 @@ inline muse::mpe::NoteEvent buildNoteEvent(const NominalNoteCtx& ctx, const muse
         ctx.chordCtx.renderedNotes->push_back(ctx.note);
     }
 
-    return muse::mpe::NoteEvent(ctx.timestamp,
-                                ctx.duration,
-                                static_cast<muse::mpe::voice_layer_idx_t>(ctx.voiceIdx),
-                                static_cast<muse::mpe::staff_layer_idx_t>(ctx.staffIdx),
-                                ctx.pitchLevel,
-                                ctx.dynamicLevel,
-                                ctx.articulations,
-                                ctx.tempo.val,
-                                ctx.userVelocityFraction,
-                                pitchCurve);
+    muse::mpe::NoteEvent event(ctx.timestamp,
+                               ctx.duration,
+                               static_cast<muse::mpe::voice_layer_idx_t>(ctx.voiceIdx),
+                               static_cast<muse::mpe::staff_layer_idx_t>(ctx.staffIdx),
+                               ctx.pitchLevel,
+                               ctx.dynamicLevel,
+                               ctx.articulations,
+                               ctx.tempo.val,
+                               ctx.userVelocityFraction,
+                               pitchCurve);
+    event.setSource(ctx.note);
+    return event;
 }
 }
