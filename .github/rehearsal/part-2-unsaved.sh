@@ -2,7 +2,7 @@
 part2() {
   install_old http://localhost:8000/appcast.xml
   cp .github/rehearsal/score.mscz /tmp/Amazing.mscz; S1=$(shasum /tmp/Amazing.mscz)
-  open -a $APP /tmp/Amazing.mscz; sleep 30; P=$(pid); say "running as $P"; shot score-opened; ui "$P" list
+  open -a $APP /tmp/Amazing.mscz; sleep 30; P=$(pid); say "running as $P"; shot score-opened; setup_done || return 1; ui "$P" list
   click "Remind Me Later" 30 || return 1
   sleep 1; ui "$P" front; sleep 1; ui "$P" command a; sleep 1; ui "$P" code 126; sleep 2; shot score-changed; ui "$P" list
   ui "$P" choose "Check for Updates"

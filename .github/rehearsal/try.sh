@@ -21,6 +21,14 @@ wait_version() { for I in $(seq 1 "$1"); do [ "$(version 2>/dev/null)" = 999 ] &
 press() {
   local AT; AT=$(ui "$(pid)" where "$1"); case "$AT" in c:*) cliclick "$AT"; say "pressed $1 at $AT";; *) say "no button '$1' to press"; return 1;; esac
 }
+has_setup() { ui "$(pid)" list | grep -q "window \[Getting started\]"; }
+# Finishes the first launch setup, which would block the other windows
+setup_done() {
+  has_setup || { say "no first launch setup"; return 0; }
+  press Finish; sleep 3; has_setup || { say "setup finished"; defaults domains | tr ',' '\n' | grep -i "silver\|chroma"; return 0; }
+  shot setup-after-click; ui "$(pid)" front; ui "$(pid)" code 36; sleep 3; has_setup || { say "setup finished with Return"; return 0; }
+  shot setup-stuck; say "setup still open"; return 1
+}
 logs() { log show --last 10m --style compact --predicate 'process == "mscore" OR process == "Autoupdate" OR process == "Updater"' 2>/dev/null | grep -i "sparkle" | tail -40; find ~/Library -name "MuseScore_*.log" -o -name "Chromaforte*.log" 2>/dev/null | tail -1 | xargs -I{} grep -i "sparkle" {} || true; }
 
 
@@ -44,7 +52,6 @@ install_old() {
 }
 FAIL=0
 brew install -q cliclick > /dev/null 2>&1
-defaults write io.github.thesilverknight8.chromaforte.ChromaforteDevelopment application.hasCompletedFirstLaunchSetup -bool true
 PART=.github/rehearsal/part-$1.sh; say "#### $PART"; source "$PART" || { FAIL=1; say "FAILED $PART"; logs; }
 cat shots/server.log
 exit $FAIL
