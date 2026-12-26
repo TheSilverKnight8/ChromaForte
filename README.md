@@ -6,7 +6,7 @@ A piano score editor in which a staff can hold several layers of notes that look
 
 Chromaforte is a modified version of [MuseScore Studio](https://github.com/musescore/MuseScore) 4.7.8. It is not made or supported by MuseScore. Like MuseScore Studio, it is free software under the [GNU General Public License, version 3](LICENSE.txt).
 
-The default piano is [Salamander Grand Piano V3](share/sound/salamander/Salamander%20Grand_License.md) by Alexander Holm (CC BY 3.0). It is fetched when the app is built.
+The default piano is [Salamander Grand Piano V3](share/sound/salamander/Salamander%20Grand_License.md) by Alexander Holm (CC BY 3.0). It is fetched when the app is built. The Mac app installs its updates with [Sparkle](https://sparkle-project.org) (MIT license).
 
 - What it should do: [SPEC.md](SPEC.md)
 - What has been decided so far: [docs/decisions.md](docs/decisions.md)

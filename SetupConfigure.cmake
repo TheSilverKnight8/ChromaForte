@@ -106,7 +106,8 @@ if (WIN_PORTABLE)
 endif()
 
 if (MUE_CONFIGURATION_IS_APP OR MUE_CONFIGURATION_IS_APPPORTABLE)
-    # Chromaforte has no online features: no accounts, uploads, update checks, online sounds or video lessons
+    # Chromaforte has no online features: no accounts, uploads, online sounds or video lessons.
+    # Its updates are not MuseScore's: see src/appshell/internal/iappupdater.h
     set(MUSE_MODULE_CLOUD OFF)
     set(MUSE_MODULE_LEARN OFF)
     set(MUSE_MODULE_MUSESAMPLER OFF)
