@@ -17,7 +17,10 @@ click() { # button, seconds
   say "no button '$1'"; ui "$(pid)" list; shot "missing"; return 1
 }
 wait_version() { for I in $(seq 1 "$1"); do [ "$(version 2>/dev/null)" = 999 ] && return 0; sleep 1; done; return 1; }
-setup_done() { click Finish 40; sleep 3; } # the first launch setup
+# A real mouse click on one of the app's own buttons
+press() {
+  local AT; AT=$(ui "$(pid)" where "$1"); case "$AT" in c:*) cliclick "$AT"; say "pressed $1 at $AT";; *) say "no button '$1' to press"; return 1;; esac
+}
 logs() { log show --last 10m --style compact --predicate 'process == "mscore" OR process == "Autoupdate" OR process == "Updater"' 2>/dev/null | grep -i "sparkle" | tail -40; find ~/Library -name "MuseScore_*.log" -o -name "Chromaforte*.log" 2>/dev/null | tail -1 | xargs -I{} grep -i "sparkle" {} || true; }
 
 
@@ -40,6 +43,8 @@ install_old() {
   codesign --verify --deep --strict $APP && say "old copy installed, version $(version)"
 }
 FAIL=0
+brew install -q cliclick > /dev/null 2>&1
+defaults write io.github.thesilverknight8.chromaforte.ChromaforteDevelopment application.hasCompletedFirstLaunchSetup -bool true
 PART=.github/rehearsal/part-$1.sh; say "#### $PART"; source "$PART" || { FAIL=1; say "FAILED $PART"; logs; }
 cat shots/server.log
 exit $FAIL

@@ -33,6 +33,19 @@ on run argv
 				end repeat
 			end repeat
 			return "no such button"
+		else if verb is "where" then
+			repeat with w in windows of p
+				repeat with b in (every button of w)
+					try
+						if (title of b) is (item 3 of argv) then
+							set {x, y} to position of b
+							set {ww, hh} to size of b
+							return "c:" & ((x + ww / 2) as integer) & "," & ((y + hh / 2) as integer)
+						end if
+					end try
+				end repeat
+			end repeat
+			return "none"
 		else if verb is "menu" then
 			set out to ""
 			repeat with m in menu items of menu 1 of menu bar item 2 of menu bar 1 of p

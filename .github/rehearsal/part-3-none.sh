@@ -1,7 +1,7 @@
 # Nothing newer, no list at all, and an update that was tampered with
 part3() {
   sed 's|<sparkle:version>999<|<sparkle:version>1<|' srv/appcast.xml > srv/same.xml
-  install_old http://localhost:8000/same.xml; open $APP; sleep 25; P=$(pid); setup_done
+  install_old http://localhost:8000/same.xml; open $APP; sleep 25; P=$(pid)
   say "nothing newer, at startup:"; ui "$P" list
   ui "$P" choose "Check for Updates"; sleep 5; say "nothing newer, from the menu:"; ui "$P" list; shot up-to-date; click OK 5
   install_old http://localhost:8000/missing.xml; open $APP; sleep 25; P=$(pid)
