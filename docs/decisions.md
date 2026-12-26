@@ -170,7 +170,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Building | By GitHub, only when a commit message contains `[mac build]` or the workflow is started by hand. The app appears on the repository's Releases page. | Mac build time comes out of the account's monthly allowance. |
 | Macs | One app for Apple and Intel chips. | |
 | Signing | Without a paid Apple certificate. macOS asks to allow the app once, in System Settings > Privacy & Security. | |
-| Updates | The app looks for a newer version each time it opens, once a day while it stays open, and from **Check for Updates…** in the app menu. It shows what it found and installs it only when told to, then restarts. | Caleb: auto-updates, like Board Game Sandbox. |
+| Updates | The app looks for a newer version each time it opens, once a day while it stays open, and from **Check for updates…** in the app menu. It shows what it found and installs it only when told to, then restarts. | Caleb: auto-updates, like Board Game Sandbox. |
 | Unsaved changes | Updating quits the app the usual way, so it asks about unsaved scores first. With Cancel the app stays open, and the update goes in when it is next quit. | |
 | What installs them | [Sparkle](https://sparkle-project.org) 2.11.1 (MIT license), which many Mac apps use. It is added to the app when that is packaged. | MuseScore's own updater only downloads the disk image; replacing the app is left to the user. |
 | Which builds | A Mac build of `main` becomes the latest release and is offered as an update. A build of another branch is a test version: it is on the Releases page only. An update is recognised by its build number, so a second build of the same version counts too. | |
