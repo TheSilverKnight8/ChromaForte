@@ -4,7 +4,8 @@ part2() {
   cp .github/rehearsal/score.mscz /tmp/Amazing.mscz; S1=$(shasum /tmp/Amazing.mscz)
   open -a $APP /tmp/Amazing.mscz; sleep 30; P=$(pid); say "running as $P"; shot score-opened; setup_done || return 1; ui "$P" list
   click "Remind Me Later" 30 || return 1
-  sleep 1; ui "$P" front; sleep 1; ui "$P" command a; sleep 1; ui "$P" code 126; sleep 2; shot score-changed; ui "$P" list
+  osascript -e 'tell application "Finder" to get bounds of window of desktop'; sips -g pixelWidth shots/01-*.png | tail -1
+  sleep 1; ui "$P" front; cliclick c:94,80; sleep 3; shot score-tab; cliclick c:600,600; sleep 1; ui "$P" command a; sleep 1; ui "$P" code 126; sleep 2; shot score-changed; ui "$P" list
   ui "$P" choose "Check for Updates"
   click "Install Update" 60 || return 1
   click "Install and Relaunch" 180 || return 1
