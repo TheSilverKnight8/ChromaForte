@@ -16,28 +16,51 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
+
 #pragma once
 
-#include <unordered_map>
 #include <vector>
 
+#include <QString>
+
+#include "mpe/events.h"
+
 namespace mu::engraving {
-class Note;
-class Score;
+class MasterScore;
 }
 
 namespace mu::notation {
-//! A bar of the piano roll: a note as it is written, together with the notes tied to it
+bool isBlackKey(int pitch);
+
+//! A key that is pressed in the piano roll, at the time it is heard. An ornament presses more than one for a written note.
 struct PianoRollNote {
-    int pitch = 0; // as it sounds
-    int from = 0; // ticks
-    int to = 0;
+    int pitch = 0;
+    double from = 0.0; // seconds
+    double to = 0.0;
+    double release = 0.0; // the key goes up a little before the end when it is struck again right away, so that both can be seen
+    double chordTime = 0.0; // where the playback goes when the written note is selected
+    bool isLowerStaff = false; // of its instrument
+    const void* source = nullptr; // the written note, only to compare with
+};
+
+struct PianoRollLine {
+    double time = 0.0;
+    bool isMeasure = false; // or a beat
+    QString label; // the bar number
 };
 
 struct PianoRollNotes {
-    std::vector<PianoRollNote> notes; // long ones first, so that a short one on the same key is painted over them
-    std::unordered_map<const engraving::Note*, size_t> indexes; // every written note, also the tied ones
+    std::vector<PianoRollNote> notes; // by the time they start
+    double longest = 0.0;
+    double end = 0.0;
 
-    static PianoRollNotes fromScore(const engraving::Score* score);
+    //! Everything the instruments play, with the notes in the order of playing
+    static PianoRollNotes fromPlayback(const engraving::MasterScore* score, const std::vector<const muse::mpe::PlaybackEventsMap*>& tracks);
+
+    //! The notes that are there between two times
+    std::vector<const PianoRollNote*> between(double from, double to) const;
 };
+
+//! Every bar line and beat, in the order of playing
+std::vector<PianoRollLine> pianoRollLines(const engraving::MasterScore* score);
 }

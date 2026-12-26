@@ -13,7 +13,11 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 5. **Sound** (SPEC 4). **(done, merged)**
 6. **Performance editor** (SPEC 5). **(done, merged)**
 7. **Piano roll** (SPEC 6). **(done, merged)**
-8. **Tuning** from Caleb's use. **(in progress)**
+8. **Tuning** from Caleb's use. **(done, merged)**
+
+After the stages, on Caleb's request:
+
+- **Falling notes** in the piano roll. **(waiting for Caleb's test)**
 
 ## Caleb's answers
 
@@ -59,6 +63,12 @@ Each stage ends at a test checkpoint. Each stage starts with its open questions 
 | Stage 8: the number of a tuplet when its notes overlap | One for each side, above and below. Never two on the same side. |
 | Stage 8: typing a note of another length in the middle of a tuplet | It goes in alongside, as everywhere else. |
 | Stage 8 | Approved: "Merge Stage 8". |
+| Falling notes | "could we make the piano roll like the piano roll option on MuseHub where the notes fall vertically onto the keys and the keys light up?" |
+| Falling notes: the sideways piano roll of Stage 7 | Replaced. |
+| Falling notes: colors | One for each hand. Upper staff navy, lower staff red, and each key lights up in its note's color. |
+| Falling notes: as played or as written | As played: trills, rolled chords, staccato and repeats fall as they are heard. |
+| Falling notes: how much of the keyboard shows | All 88 keys. |
+| Falling notes: where | Both in the Score tab and in the Performance tab. Each shows what is heard there, so changes from the Performance tab show only in that tab. |
 
 ## Claude Code's calls in Stage 1 (revisable)
 
@@ -127,7 +137,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -370,6 +380,8 @@ The random marking test found these with hidden layers on. It adds, moves and de
 
 ## Claude Code's calls in Stage 7 (revisable)
 
+The piano roll has changed since then: see the falling notes further down.
+
 | Item | Choice |
 | --- | --- |
 | Where it is | A panel below the sheet music in the Score tab: View > Piano roll. Like the other panels it can be made higher, moved or closed. It has no key of its own; one can be set in Preferences > Shortcuts. |
@@ -411,6 +423,44 @@ The random marking test found these with hidden layers on. It adds, moves and de
 
 - A new tuplet under a note of the same written length could not be filled: the first note typed into it with the keyboard took the place of the other note.
 - An ornament at the very start of a piece could begin before the piece does.
+
+## Claude Code's calls for the falling notes (revisable)
+
+These take the place of the calls in Stage 7, except for where the panel is and that clicking in it does nothing.
+
+| Item | Choice |
+| --- | --- |
+| How fast the notes fall | At an even speed, so a note is as high as it is long in time. In a slower tempo the same note is higher. Ctrl (Cmd on a Mac) and scrolling, or pinching, makes them closer or wider apart. |
+| Colors on a dark background | Bright blue in place of navy, which could not be seen there. Black keys that the upper staff plays light up in the same bright blue in every theme, because the black keys themselves are navy. |
+| Three staves (organ) | The first staff is navy, the others are red. |
+| Selected notes | An outline in the note's own color, light inside. |
+| While nothing is playing | The keys show what sounds at the playback position. Selecting a note goes to it, and scrolling goes through the piece. |
+| The same key again right away | It goes dark for a moment (at most 0.06 seconds), so that both strikes can be seen. |
+| Bar lines | They fall with the notes, with the bar number at the left. In a repeat it says which time it is, as in the Performance tab. |
+| The sustain pedal | Does not keep the keys lit: they show what the fingers do. The sostenuto pedal does keep its keys lit, because the app plays it as longer notes. |
+| Chord symbols | Not shown, also when they are played. |
+| Notes beyond the 88 keys | The keyboard gets longer for a piece that has them. |
+| How it stays smooth | The audio engine sends its place about 40 times a second. Between two of them the notes go on by the screen's own clock. |
+
+## Tabs for scores (Caleb, December 2026)
+
+MuseScore opens a new window for every score. Caleb asked for a way without all these windows and chose tabs: each score gets a tab in the same window, all of them stay open with their own undo history, and playback stops when another tab is chosen.
+
+## Claude Code's calls for the tabs (revisable)
+
+| Item | Choice |
+| --- | --- |
+| Where the tabs are | In MuseScore's own row of tabs above the score, which was there for parts. It is in the Score tab and in the Performance tab. |
+| Parts | Next to their score. Going back to a score shows the part that was open there. |
+| Opening a file that is open already | Goes to its tab. |
+| Closing the tab that is shown | The next one is shown, or the last one. Home comes when no score is left. |
+| Closing a tab in the background | The score that is shown stays. If the other one has changes, it is shown while the question about saving is there. |
+| Quitting with several changed scores | Every one is shown with its question, first the one that is open now. Cancel at any of them keeps all scores open. |
+| While a question about saving or closing waits | No other score is opened or created, so that the answer can only be about the score it names. |
+| "Close other tabs" of a part | Its score stays too, as before. |
+| Playback position | Goes to the start when another score is chosen. |
+| After a crash | All scores that were open come back. Every new score that has never been saved has its own recovery file; MuseScore has one for each window. |
+| Sounds | Only the score that is shown has its instruments loaded, so ten open scores don't need ten times the memory. |
 
 ## Known limits
 

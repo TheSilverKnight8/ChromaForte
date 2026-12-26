@@ -153,6 +153,7 @@ void PerformanceView::onNotationChanged()
 
     const IMasterNotationPtr master = isVisible() ? globalContext()->currentMasterNotation() : nullptr;
     if (!master || master != m_activeNotation.lock()) {
+        leaveOpenScore();
         setPerformanceActive(false);
         m_items.clear();
         m_indexes.clear();
@@ -172,6 +173,23 @@ void PerformanceView::onNotationChanged()
     current->interaction()->selectionChanged().onNotify(this, [this]() {
         onScoreSelectionChanged();
     }, Asyncable::Mode::SetReplace);
+}
+
+//! Another score is shown now, but this one stays open in its tab
+void PerformanceView::leaveOpenScore()
+{
+    const IMasterNotationPtr master = m_activeNotation.lock();
+    if (!m_isActive || !master || isCurrent()) {
+        return;
+    }
+    for (const project::INotationProjectPtr& project : globalContext()->openProjects()) {
+        if (project->masterNotation() == master) {
+            master->notation()->notationChanged().disconnect(this);
+            master->notation()->interaction()->selectionChanged().disconnect(this);
+            master->playback()->tracksDataChanged().disconnect(this);
+            master->masterScore()->performance()->setActive(false);
+        }
+    }
 }
 
 void PerformanceView::setPerformanceActive(bool active)

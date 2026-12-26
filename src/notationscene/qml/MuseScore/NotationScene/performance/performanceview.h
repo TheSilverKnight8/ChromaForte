@@ -154,6 +154,7 @@ private:
 
     void onNotationChanged();
     bool isCurrent() const;
+    void leaveOpenScore();
     void setPerformanceActive(bool active);
     void scheduleRefresh();
     void refresh();

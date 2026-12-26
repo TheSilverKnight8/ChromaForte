@@ -33,6 +33,10 @@ public:
     MOCK_METHOD(mu::project::INotationProjectPtr, currentProject, (), (const, override));
     MOCK_METHOD(muse::async::Notification, currentProjectChanged, (), (const, override));
 
+    MOCK_METHOD(std::vector<mu::project::INotationProjectPtr>, openProjects, (), (const, override));
+    MOCK_METHOD(muse::async::Notification, openProjectsChanged, (), (const, override));
+    MOCK_METHOD(void, closeProject, (const mu::project::INotationProjectPtr&), (override));
+
     MOCK_METHOD(mu::notation::IMasterNotationPtr, currentMasterNotation, (), (const, override));
     MOCK_METHOD(muse::async::Notification, currentMasterNotationChanged, (), (const, override));
 

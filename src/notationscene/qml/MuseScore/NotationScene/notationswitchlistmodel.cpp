@@ -37,9 +37,9 @@ void NotationSwitchListModel::load()
 {
     TRACEFUNC;
 
-    onCurrentProjectChanged();
-    context()->currentProjectChanged().onNotify(m_notationChangedReceiver.get(), [this]() {
-        onCurrentProjectChanged();
+    onOpenProjectsChanged();
+    context()->openProjectsChanged().onNotify(m_notationChangedReceiver.get(), [this]() {
+        onOpenProjectsChanged();
     });
 
     onCurrentNotationChanged();
@@ -48,22 +48,19 @@ void NotationSwitchListModel::load()
     });
 }
 
-void NotationSwitchListModel::onCurrentProjectChanged()
+void NotationSwitchListModel::onOpenProjectsChanged()
 {
     async_disconnectAll();
 
     loadNotations();
 
-    INotationProjectPtr project = context()->currentProject();
-    if (!project) {
-        return;
+    for (const INotationProjectPtr& project : context()->openProjects()) {
+        project->masterNotation()->excerptsChanged().onNotify(this, [this]() {
+            loadNotations();
+        });
+
+        listenProjectSavingStatusChanged(project);
     }
-
-    project->masterNotation()->excerptsChanged().onNotify(this, [this]() {
-        loadNotations();
-    });
-
-    listenProjectSavingStatusChanged();
 }
 
 void NotationSwitchListModel::onCurrentNotationChanged()
@@ -74,7 +71,9 @@ void NotationSwitchListModel::onCurrentNotationChanged()
     }
 
     int currentNotationIndex = m_notations.indexOf(notation);
-    emit currentNotationIndexChanged(currentNotationIndex);
+    if (currentNotationIndex != -1) {
+        emit currentNotationIndexChanged(currentNotationIndex);
+    }
 }
 
 void NotationSwitchListModel::loadNotations()
@@ -84,12 +83,23 @@ void NotationSwitchListModel::loadNotations()
     beginResetModel();
     m_notations.clear();
 
-    IMasterNotationPtr masterNotation = currentMasterNotation();
-    if (!masterNotation) {
-        endResetModel();
-        return;
+    for (const INotationProjectPtr& project : context()->openProjects()) {
+        loadNotations(project->masterNotation());
     }
 
+    endResetModel();
+
+    const IMasterNotationPtr current = context()->currentMasterNotation();
+    if (current && !m_notations.contains(context()->currentNotation())) {
+        context()->setCurrentNotation(current->notation());
+    }
+
+    onCurrentNotationChanged();
+}
+
+//! The parts are next to their score
+void NotationSwitchListModel::loadNotations(const IMasterNotationPtr& masterNotation)
+{
     m_notations << masterNotation->notation();
     listenNotationOpeningStatus(masterNotation->notation());
 
@@ -100,13 +110,6 @@ void NotationSwitchListModel::loadNotations()
 
         listenNotationOpeningStatus(excerpt->notation());
         listenExcerptNotationTitleChanged(excerpt);
-    }
-
-    endResetModel();
-
-    if (!m_notations.contains(context()->currentNotation())) {
-        constexpr int MASTER_NOTATION_INDEX = 0;
-        setCurrentNotation(MASTER_NOTATION_INDEX);
     }
 }
 
@@ -125,14 +128,21 @@ void NotationSwitchListModel::listenNotationOpeningStatus(INotationPtr notation)
                 return;
             }
 
-            beginInsertRows(QModelIndex(), m_notations.size(), m_notations.size());
-            m_notations << notation;
+            const int notationIndex = nextIndexOf(projectOf(notation));
+            beginInsertRows(QModelIndex(), notationIndex, notationIndex);
+            m_notations.insert(notationIndex, notation);
             endInsertRows();
+            onCurrentNotationChanged();
         } else {
             int notationIndex = m_notations.indexOf(notation);
+            if (notationIndex == -1) {
+                return;
+            }
+
             beginRemoveRows(QModelIndex(), notationIndex, notationIndex);
             m_notations.removeAt(notationIndex);
             endRemoveRows();
+            onCurrentNotationChanged();
         }
     }, Asyncable::Mode::SetReplace);
 }
@@ -148,39 +158,37 @@ void NotationSwitchListModel::listenExcerptNotationTitleChanged(IExcerptNotation
         }
 
         int index = m_notations.indexOf(notation);
+        if (index == -1) {
+            return;
+        }
+
         QModelIndex modelIndex = this->index(index);
         emit dataChanged(modelIndex, modelIndex, { RoleTitle });
     }, Asyncable::Mode::SetReplace);
 }
 
-void NotationSwitchListModel::listenProjectSavingStatusChanged()
+void NotationSwitchListModel::listenProjectSavingStatusChanged(const INotationProjectPtr& project)
 {
-    INotationProjectPtr currentProject = context()->currentProject();
-    if (!currentProject) {
+    const INotationWeakPtr notation = project->masterNotation()->notation();
+
+    project->needSave().notification.onNotify(this, [this, notation]() {
+        updateMasterNotation(notation, { RoleNeedSave, RoleIsCloud });
+    });
+
+    project->displayNameChanged().onNotify(this, [this, notation]() {
+        updateMasterNotation(notation, { RoleTitle, RoleIsCloud });
+    });
+}
+
+void NotationSwitchListModel::updateMasterNotation(const INotationWeakPtr& notation, const QVector<int>& roles)
+{
+    const int index = m_notations.indexOf(notation.lock());
+    if (index == -1) {
         return;
     }
 
-    currentProject->needSave().notification.onNotify(this, [this]() {
-        INotationProjectPtr project = context()->currentProject();
-        if (!project) {
-            return;
-        }
-
-        int index = m_notations.indexOf(project->masterNotation()->notation());
-        QModelIndex modelIndex = this->index(index);
-        emit dataChanged(modelIndex, modelIndex, { RoleNeedSave, RoleIsCloud });
-    });
-
-    currentProject->displayNameChanged().onNotify(this, [this]() {
-        INotationProjectPtr project = context()->currentProject();
-        if (!project) {
-            return;
-        }
-
-        int index = m_notations.indexOf(project->masterNotation()->notation());
-        QModelIndex modelIndex = this->index(index);
-        emit dataChanged(modelIndex, modelIndex, { RoleTitle, RoleIsCloud });
-    });
+    const QModelIndex modelIndex = this->index(index);
+    emit dataChanged(modelIndex, modelIndex, roles);
 }
 
 INotationPtr NotationSwitchListModel::currentNotation() const
@@ -188,9 +196,26 @@ INotationPtr NotationSwitchListModel::currentNotation() const
     return context()->currentNotation();
 }
 
-IMasterNotationPtr NotationSwitchListModel::currentMasterNotation() const
+INotationProjectPtr NotationSwitchListModel::projectOf(const INotationPtr& notation) const
 {
-    return context()->currentMasterNotation();
+    for (const INotationProjectPtr& project : context()->openProjects()) {
+        if (project->masterNotation() == notation->masterNotation()) {
+            return project;
+        }
+    }
+
+    return nullptr;
+}
+
+//! Where the next part of a score comes
+int NotationSwitchListModel::nextIndexOf(const INotationProjectPtr& project) const
+{
+    int result = m_notations.size();
+    while (result > 0 && projectOf(m_notations[result - 1]) != project) {
+        --result;
+    }
+
+    return result > 0 ? result : m_notations.size();
 }
 
 QVariant NotationSwitchListModel::data(const QModelIndex& index, int role) const
@@ -204,11 +229,13 @@ QVariant NotationSwitchListModel::data(const QModelIndex& index, int role) const
     switch (role) {
     case RoleTitle: return QVariant::fromValue(notation->name());
     case RoleNeedSave: {
-        bool needSave = context()->currentProject()->needSave().val && isMasterNotation(notation);
+        const INotationProjectPtr project = projectOf(notation);
+        const bool needSave = project && project->needSave().val && isMasterNotation(notation);
         return QVariant::fromValue(needSave);
     }
     case RoleIsCloud: {
-        bool isCloud = context()->currentProject()->isCloudProject() && isMasterNotation(notation);
+        const INotationProjectPtr project = projectOf(notation);
+        const bool isCloud = project && project->isCloudProject() && isMasterNotation(notation);
         return QVariant::fromValue(isCloud);
     }
     }
@@ -238,7 +265,11 @@ void NotationSwitchListModel::setCurrentNotation(int index)
         return;
     }
 
-    context()->setCurrentNotation(m_notations[index]);
+    const INotationPtr notation = m_notations[index];
+    if (const INotationProjectPtr project = projectOf(notation)) {
+        context()->setCurrentProject(project);
+        context()->setCurrentNotation(notation);
+    }
 }
 
 void NotationSwitchListModel::closeNotation(int index)
@@ -248,15 +279,23 @@ void NotationSwitchListModel::closeNotation(int index)
     }
 
     INotationPtr notation = m_notations[index];
+    const INotationProjectPtr project = projectOf(notation);
+    if (!project) {
+        return;
+    }
 
     if (isMasterNotation(notation)) {
-        dispatcher()->dispatch("file-close");
+        if (project == context()->currentProject()) {
+            dispatcher()->dispatch("file-close");
+        } else {
+            projectFilesController()->closeProject(project);
+        }
     } else {
         if (notation == currentNotation()) {
             // Set new current notation
             context()->setCurrentNotation(m_notations[std::max(0, index - 1)]);
         }
-        currentMasterNotation()->setExcerptIsOpen(notation, false);
+        project->masterNotation()->setExcerptIsOpen(notation, false);
     }
 }
 
@@ -267,21 +306,32 @@ void NotationSwitchListModel::closeOtherNotations(int index)
     }
 
     INotationPtr notationToKeepOpen = m_notations[index];
-    context()->setCurrentNotation(notationToKeepOpen);
+    const INotationProjectPtr projectToKeepOpen = projectOf(notationToKeepOpen);
+    if (!projectToKeepOpen) {
+        return;
+    }
+
+    setCurrentNotation(index);
 
     // Copy the list to avoid modifying it while iterating
     QList<INotationPtr> notations = m_notations;
 
     for (const INotationPtr& notation : notations) {
-        if (!isMasterNotation(notation) && notation != notationToKeepOpen) {
-            currentMasterNotation()->setExcerptIsOpen(notation, false);
+        if (!isMasterNotation(notation) && notation != notationToKeepOpen && projectOf(notation) == projectToKeepOpen) {
+            projectToKeepOpen->masterNotation()->setExcerptIsOpen(notation, false);
+        }
+    }
+
+    for (const INotationProjectPtr& project : context()->openProjects()) {
+        if (project != projectToKeepOpen && !projectFilesController()->closeProject(project)) {
+            return;
         }
     }
 }
 
 void NotationSwitchListModel::closeAllNotations()
 {
-    dispatcher()->dispatch("file-close");
+    projectFilesController()->closeAllProjects();
 }
 
 QVariantList NotationSwitchListModel::contextMenuItems(int index) const
@@ -294,7 +344,9 @@ QVariantList NotationSwitchListModel::contextMenuItems(int index) const
         QVariantMap { { "id", "close-tab" }, { "title", muse::qtrc("notation", "Close tab") } },
     };
 
-    bool canCloseOtherTabs = rowCount() > 2 || (rowCount() == 2 && isMasterNotation(m_notations[index]));
+    // The score of a part stays open with it
+    const int tabsToKeep = isMasterNotation(m_notations[index]) ? 1 : 2;
+    bool canCloseOtherTabs = rowCount() > tabsToKeep;
     if (canCloseOtherTabs) {
         result << QVariantMap { { "id", "close-other-tabs" }, { "title", muse::qtrc("notation", "Close other tabs") } };
     }
@@ -325,5 +377,5 @@ bool NotationSwitchListModel::isIndexValid(int index) const
 
 bool NotationSwitchListModel::isMasterNotation(const INotationPtr notation) const
 {
-    return currentMasterNotation()->notation() == notation;
+    return notation->isMaster();
 }

@@ -107,6 +107,42 @@ DockPage {
         }
     ]
 
+    panels: [
+        DockPanel {
+            id: pianoRollPanel
+
+            objectName: root.pageModel.pianoRollPanelName()
+            title: qsTrc("appshell", "Piano roll")
+
+            height: 260
+            minimumHeight: 160
+            maximumHeight: 520
+
+            minimumWidth: 10
+            maximumWidth: 7500 //! NOTE: as in the Score tab
+
+            groupName: "HORIZONTAL_PANELS"
+
+            //! NOTE: hidden by default
+            visible: false
+
+            location: Location.Bottom
+
+            dropDestinations: [ root.panelTopDropDestination, root.panelBottomDropDestination ]
+
+            navigationSection: NavigationSection {
+                name: "PerformanceBottomPanel"
+                enabled: root.visible
+                order: 7
+            }
+
+            PianoRollPanel {
+                navigationSection: pianoRollPanel.navigationSection
+                contentNavigationPanelOrderStart: pianoRollPanel.contentNavigationPanelOrderStart
+            }
+        }
+    ]
+
     central: SplitView {
         id: splitView
 

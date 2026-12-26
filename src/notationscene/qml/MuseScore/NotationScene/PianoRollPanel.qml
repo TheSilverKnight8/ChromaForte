@@ -39,11 +39,11 @@ Item {
     StyledViewScrollAndZoomArea {
         anchors.fill: parent
 
-        horizontalScrollbarSize: view.horizontalScrollbarSize
-        startHorizontalScrollPosition: view.startHorizontalScrollPosition
+        horizontalScrollbarSize: 1 // all keys fit, so there is none
+        startHorizontalScrollPosition: 0
 
-        verticalScrollbarSize: view.verticalScrollbarSize
-        startVerticalScrollPosition: view.startVerticalScrollPosition
+        verticalScrollbarSize: view.scrollbarSize
+        startVerticalScrollPosition: view.startScrollPosition
 
         PianoRollView {
             id: view
@@ -56,15 +56,16 @@ Item {
         }
 
         onPinchToZoom: function(scale, pos) {
-            view.pinchToZoom(scale, pos)
-        }
-
-        onScrollHorizontal: function(newPos) {
-            view.scrollHorizontal(newPos)
+            view.zoom(scale)
         }
 
         onScrollVertical: function(newPos) {
-            view.scrollVertical(newPos)
+            view.scroll(newPos)
         }
+    }
+
+    FrameAnimation {
+        running: view.isPlaying
+        onTriggered: view.advance()
     }
 }

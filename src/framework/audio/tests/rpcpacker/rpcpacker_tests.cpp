@@ -418,7 +418,12 @@ TEST_F(Audio_RpcPackerTests, MPE_ArrangementContext)
                  origin.actualDuration,
                  origin.voiceLayerIndex,
                  origin.staffLayerIndex,
-                 origin.bps);
+                 origin.bps,
+                 origin.source);
+
+    // Chromaforte: which note of the score it is stays in the app, the audio engine has no use for it
+    int note = 0;
+    origin.source = &note;
 
     ByteArray data = rpc::RpcPacker::pack(origin);
 
@@ -427,6 +432,7 @@ TEST_F(Audio_RpcPackerTests, MPE_ArrangementContext)
 
     EXPECT_TRUE(ok);
     EXPECT_TRUE(origin == unpacked);
+    EXPECT_EQ(unpacked.source, nullptr);
 }
 
 static mpe::PitchContext makePitchContext()

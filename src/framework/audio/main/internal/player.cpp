@@ -42,14 +42,23 @@ void Player::init()
 
     //! NOTE Subscribe and request initial state
 
+    //! Chromaforte: the player of a score can be gone before the answers arrive,
+    //! when another score is shown right away
+    std::weak_ptr<Player> weakThis = weak_from_this();
+
     {
         m_playbackStatusChanged.onReceive(this, [this](PlaybackStatus st) {
             m_playbackStatus = st;
         });
 
         Msg msg = rpc::make_request(Method::GetPlaybackStatus, RpcPacker::pack(m_sequenceId));
-        channel()->send(msg, [this](const Msg& res) {
+        channel()->send(msg, [this, weakThis](const Msg& res) {
             ONLY_AUDIO_MAIN_THREAD;
+            std::shared_ptr<Player> self = weakThis.lock();
+            if (!self) {
+                return;
+            }
+
             PlaybackStatus status = PlaybackStatus::Stopped;
             StreamId streamId = 0;
             IF_ASSERT_FAILED(RpcPacker::unpack(res.data, status, streamId)) {
@@ -68,8 +77,13 @@ void Player::init()
         });
 
         Msg msg = rpc::make_request(Method::GetPlaybackPosition, RpcPacker::pack(m_sequenceId));
-        channel()->send(msg, [this](const Msg& res) {
+        channel()->send(msg, [this, weakThis](const Msg& res) {
             ONLY_AUDIO_MAIN_THREAD;
+            std::shared_ptr<Player> self = weakThis.lock();
+            if (!self) {
+                return;
+            }
+
             secs_t pos = 0.0;
             StreamId streamId = 0;
             IF_ASSERT_FAILED(RpcPacker::unpack(res.data, pos, streamId)) {

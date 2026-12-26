@@ -37,11 +37,11 @@ void MainWindowTitleProvider::load()
         if (auto currentProject = context()->currentProject()) {
             currentProject->displayNameChanged().onNotify(this, [this]() {
                 update();
-            });
+            }, Asyncable::Mode::SetReplace);
 
             currentProject->needSave().notification.onNotify(this, [this]() {
                 update();
-            });
+            }, Asyncable::Mode::SetReplace);
         }
     });
 

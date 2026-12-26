@@ -29,6 +29,7 @@
 #include "async/asyncable.h"
 #include "context/iglobalcontext.h"
 #include "actions/iactionsdispatcher.h"
+#include "project/iprojectfilescontroller.h"
 
 namespace mu::notation {
 class NotationSwitchListModel : public QAbstractListModel, public muse::Contextable, public muse::async::Asyncable
@@ -36,8 +37,10 @@ class NotationSwitchListModel : public QAbstractListModel, public muse::Contexta
     Q_OBJECT
     QML_ELEMENT;
 
+public:
     muse::ContextInject<context::IGlobalContext> context = { this };
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };
+    muse::ContextInject<project::IProjectFilesController> projectFilesController = { this };
 
 public:
     explicit NotationSwitchListModel(QObject* parent = nullptr);
@@ -59,14 +62,17 @@ signals:
     void currentNotationIndexChanged(int index);
 
 private:
-    void onCurrentProjectChanged();
+    void onOpenProjectsChanged();
     void onCurrentNotationChanged();
 
     INotationPtr currentNotation() const;
-    IMasterNotationPtr currentMasterNotation() const;
+    project::INotationProjectPtr projectOf(const INotationPtr& notation) const;
+    int nextIndexOf(const project::INotationProjectPtr& project) const;
 
     void loadNotations();
-    void listenProjectSavingStatusChanged();
+    void loadNotations(const IMasterNotationPtr& masterNotation);
+    void listenProjectSavingStatusChanged(const project::INotationProjectPtr& project);
+    void updateMasterNotation(const INotationWeakPtr& notation, const QVector<int>& roles);
     void listenNotationOpeningStatus(INotationPtr notation);
     void listenExcerptNotationTitleChanged(IExcerptNotationPtr excerptNotation);
 
