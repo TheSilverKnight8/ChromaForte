@@ -1,0 +1,26 @@
+# Works out the public half of UPDATE_SIGNING_KEY. Not for main.
+name: Update key
+on:
+  push:
+    branches: [update-key]
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set +e
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then echo "RESULT missing"; exit 1; fi
+          N=$(printf %s "$UPDATE_SIGNING_KEY" | base64 -d 2>/dev/null | wc -c)
+          echo "RESULT bytes: $N"
+          [ "$N" = 32 ] || exit 1
+          D=buildscripts/packaging/macOS
+          echo none > $D/update_public_key.txt; echo test > a.dmg
+          PUB=$(bash $D/make_appcast.sh a.dmg 1 x 2>&1 | sed -n 's/.*Its public key is //p')
+          echo "$PUB" > $D/update_public_key.txt
+          bash $D/make_appcast.sh a.dmg 1 x > /dev/null && echo "RESULT public: $PUB"
