@@ -31,6 +31,7 @@
 #include "actions/iactionsdispatcher.h"
 #include "multiwindows/imultiwindowsprovider.h"
 #include "iappshellconfiguration.h"
+#include "iappupdater.h"
 #include "isessionsmanager.h"
 #include "project/iprojectautosaver.h"
 #include "audioplugins/iregisteraudiopluginsscenario.h"
@@ -44,6 +45,7 @@ class StartupScenario : public IStartupScenario, public muse::Contextable, publi
 {
     muse::GlobalInject<muse::mi::IMultiWindowsProvider> multiwindowsProvider;
     muse::GlobalInject<IAppShellConfiguration> configuration;
+    muse::GlobalInject<IAppUpdater> appUpdater;
     muse::ContextInject<muse::IInteractive> interactive = { this };
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };
     muse::ContextInject<ISessionsManager> sessionsManager = { this };

@@ -7,6 +7,8 @@
 set -euo pipefail
 
 VERSION=$(sed -n 's/^set(CHROMAFORTE_VERSION "\(.*\)")/\1/p' version.cmake)
+BUILD=${CHROMAFORTE_BUILD_NUMBER:-1} # an update has a higher one than the copy it replaces
+UPDATE_PUBLIC_KEY=$(cat buildscripts/packaging/macOS/update_public_key.txt)
 APP=applebuild/Chromaforte.app
 DMG=applebuild/Chromaforte-$VERSION.dmg
 
@@ -24,6 +26,19 @@ sed -i '' 's:Resources/qml:Resources/qml_mu:g' "$APP/Contents/Resources/qt.conf"
 # "--deep" passes over the libraries in Resources, so those are signed one by one first
 find "$APP/Contents" -type f \( -name "*.dylib" -o -name "*.so" \) -exec codesign --force --sign - {} +
 codesign --force --deep --sign - --entitlements buildscripts/packaging/macOS/entitlements.plist "$APP"
+
+# Updates (src/appshell/internal/platform/macos/macosappupdater.mm). The app looks for one each time it opens, and
+# installs it only when told to. Sparkle keeps its makers' signature, so only the app around it is signed again.
+ditto "$SPARKLE_DIR/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+cp "$SPARKLE_DIR/LICENSE" "$APP/Contents/Resources/Sparkle_License.txt"
+PLIST=$APP/Contents/Info.plist
+plutil -replace CFBundleVersion -string "$BUILD" "$PLIST"
+plutil -replace SUFeedURL -string "https://github.com/TheSilverKnight8/ChromaForte/releases/latest/download/appcast.xml" "$PLIST"
+plutil -replace SUPublicEDKey -string "$UPDATE_PUBLIC_KEY" "$PLIST"
+plutil -replace SUVerifyUpdateBeforeExtraction -bool YES "$PLIST"
+plutil -replace SUEnableAutomaticChecks -bool YES "$PLIST"
+plutil -replace SUAllowsAutomaticUpdates -bool NO "$PLIST"
+codesign --force --sign - --entitlements buildscripts/packaging/macOS/entitlements.plist "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 
 # Nothing may still point at the build machine, or the app would not open on another Mac.

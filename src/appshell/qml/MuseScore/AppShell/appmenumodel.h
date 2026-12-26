@@ -46,6 +46,7 @@
 
 #include "iappshellconfiguration.h"
 #include "internal/iappmenumodelhook.h"
+#include "internal/iappupdater.h"
 
 namespace mu::appshell {
 class AppMenuModel : public muse::uicomponents::AbstractMenuModel
@@ -61,6 +62,7 @@ class AppMenuModel : public muse::uicomponents::AbstractMenuModel
 public:
     muse::GlobalInject<muse::ui::IUiConfiguration> uiConfiguration;
     muse::GlobalInject<muse::update::IUpdateConfiguration> updateConfiguration;
+    muse::GlobalInject<IAppUpdater> appUpdater;
     muse::GlobalInject<IAppShellConfiguration> configuration;
     muse::GlobalInject<muse::IGlobalConfiguration> globalConfiguration;
     muse::GlobalInject<project::IProjectConfiguration> projectConfiguration;

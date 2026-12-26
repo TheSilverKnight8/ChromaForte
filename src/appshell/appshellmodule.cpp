@@ -39,8 +39,10 @@
 
 #ifdef Q_OS_MAC
 #include "internal/platform/macos/macosappmenumodelhook.h"
+#include "internal/platform/macos/macosappupdater.h"
 #else
 #include "internal/iappmenumodelhook.h"
+#include "internal/iappupdater.h"
 #endif
 
 using namespace mu::appshell;
@@ -67,8 +69,10 @@ void AppShellModule::registerExports()
 
 #ifdef Q_OS_MAC
     ioc()->registerExport<IAppMenuModelHook>(moduleName(), std::make_shared<MacOSAppMenuModelHook>());
+    ioc()->registerExport<IAppUpdater>(moduleName(), std::make_shared<MacOSAppUpdater>());
 #else
     ioc()->registerExport<IAppMenuModelHook>(moduleName(), std::make_shared<AppMenuModelHookStub>());
+    ioc()->registerExport<IAppUpdater>(moduleName(), std::make_shared<AppUpdaterStub>());
 #endif
 }
 

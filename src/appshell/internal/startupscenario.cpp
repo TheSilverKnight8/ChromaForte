@@ -169,6 +169,10 @@ void StartupScenario::runAfterSplashScreen()
             muse::async::Channel<Uri> mut = opened;
             mut.disconnect(this);
             m_startupCompleted = true;
+
+            if (multiwindowsProvider()->windowCount() == 1) {
+                appUpdater()->checkOnStartup();
+            }
         });
     });
 

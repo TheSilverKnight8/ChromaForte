@@ -32,6 +32,7 @@ target_sources(appshell PRIVATE
     internal/appshellconfiguration.cpp
     internal/appshellconfiguration.h
     internal/iappmenumodelhook.h
+    internal/iappupdater.h
     internal/isessionsmanager.h
     internal/istartupscenario.h
     internal/sessionsmanager.cpp
@@ -50,10 +51,13 @@ if (OS_IS_MAC)
     target_sources(appshell PRIVATE
         internal/platform/macos/macosappmenumodelhook.mm
         internal/platform/macos/macosappmenumodelhook.h
+        internal/platform/macos/macosappupdater.mm
+        internal/platform/macos/macosappupdater.h
     )
 
     set_source_files_properties(
         internal/platform/macos/macosappmenumodelhook.mm
+        internal/platform/macos/macosappupdater.mm
         PROPERTIES
         SKIP_UNITY_BUILD_INCLUSION ON
         SKIP_PRECOMPILE_HEADERS ON
