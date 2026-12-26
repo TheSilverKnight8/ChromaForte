@@ -209,6 +209,10 @@ Ret ProjectActionsController::openProject(const ProjectFile& file)
 {
     LOGI() << "Try open project: url = " << file.url.toString() << ", displayNameOverride = " << file.displayNameOverride;
 
+    if (isAskingAboutProject()) {
+        return make_ret(Ret::Code::InternalError);
+    }
+
     if (file.isNull()) {
         auto promise = selectScoreOpeningFile();
         promise.onResolve(this, [this](const io::path_t& askedPath) {
@@ -245,7 +249,7 @@ Ret ProjectActionsController::openProject(const muse::io::path_t& givenPath, con
     //! the events (like user click) can be executed and this method can be called several times,
     //! before the end of the current call.
     //! So we ignore all subsequent calls until the current one completes.
-    if (m_isProjectProcessing || m_isProjectDownloading) {
+    if (m_isProjectProcessing || m_isProjectDownloading || isAskingAboutProject()) {
         return make_ret(Ret::Code::InternalError);
     }
     m_isProjectProcessing = true;
@@ -669,7 +673,7 @@ void ProjectActionsController::newProject()
     //! the events (like user click) can be executed and this method can be called several times,
     //! before the end of the current call.
     //! So we ignore all subsequent calls until the current one completes.
-    if (m_isProjectProcessing || m_isProjectDownloading) {
+    if (m_isProjectProcessing || m_isProjectDownloading || isAskingAboutProject()) {
         return;
     }
     m_isProjectProcessing = true;
@@ -729,6 +733,13 @@ bool ProjectActionsController::closeOpenedProject(bool goToHome)
     }
 
     return result;
+}
+
+//! Chromaforte: closing and saving act on the shown score,
+//! so no other one is shown while they wait for an answer
+bool ProjectActionsController::isAskingAboutProject() const
+{
+    return m_isProjectClosing || m_isProjectSaving;
 }
 
 //! Asks about the changes in the current project. False when it has to stay open.
@@ -1770,16 +1781,17 @@ void ProjectActionsController::revertCorruptedScoreToLastSaved()
     std::string title = muse::trc("project", "Revert to last saved?");
     std::string body = muse::trc("project", "Your changes will be lost. This action cannot be undone.");
 
+    auto currentProject = currentNotationProject();
+
     auto promise = interactive()->warning(title, body, {
         { IInteractive::Button::No, IInteractive::Button::Yes }
     }, IInteractive::Button::Yes, IInteractive::Option::WithIcon);
 
-    promise.onResolve(this, [this](const IInteractive::Result& res) {
+    promise.onResolve(this, [this, currentProject](const IInteractive::Result& res) {
         if (res.isButton(IInteractive::Button::No)) {
             return;
         }
 
-        auto currentProject = currentNotationProject();
         muse::io::path_t filePath = currentProject->path();
 
         bool hasUnsavedChanges = projectAutoSaver()->projectHasUnsavedChanges(filePath);

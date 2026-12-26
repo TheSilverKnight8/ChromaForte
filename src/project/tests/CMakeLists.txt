@@ -36,6 +36,10 @@ set(MODULE_TEST_SRC
     ${CMAKE_CURRENT_LIST_DIR}/../../playback/tests/mocks/playbackconfigurationmock.h
 )
 
+set(MODULE_TEST_INCLUDE
+    ${CMAKE_CURRENT_LIST_DIR}/..
+)
+
 set(MODULE_TEST_DATA_ROOT "${CMAKE_CURRENT_LIST_DIR}/data")
 
 set(MODULE_TEST_LINK

@@ -113,6 +113,8 @@ public:
     muse::Uri resolveNotationPageUri() const override;
 
 private:
+    friend class Project_OpenProjectsTests;
+
     void setupConnections();
 
     project::INotationProjectPtr currentNotationProject() const;
@@ -136,6 +138,7 @@ private:
     void warnProjectCriticallyCorrupted(const muse::String& projectName, const std::string& errorText);
     void warnProjectCannotBeOpened(const muse::Ret& ret, const muse::io::path_t& filepath);
 
+    bool isAskingAboutProject() const;
     bool saveBeforeClosingIfNeed();
     muse::IInteractive::Button askAboutSavingScore(INotationProjectPtr project);
 

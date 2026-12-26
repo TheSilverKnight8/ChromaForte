@@ -22,18 +22,25 @@
 #include <gtest/gtest.h>
 #include <gmock/gmock.h>
 
+#include <functional>
 #include <set>
 #include <string>
 #include <vector>
 
 #include "context/internal/globalcontext.h"
+#include "project/internal/projectactionscontroller.h"
 #include "project/internal/projectautosaver.h"
 
 #include "global/tests/mocks/filesystemmock.h"
+#include "global/tests/mocks/interactivemock.h"
+#include "mocks/extensionsprovidermock.h"
 #include "mocks/notationprojectmock.h"
 #include "mocks/projectconfigurationmock.h"
+#include "mocks/recentfilescontrollermock.h"
+#include "multiwindows/tests/mocks/multiwindowsprovidermock.h"
 #include "notation/tests/mocks/masternotationmock.h"
 #include "notation/tests/mocks/notationmock.h"
+#include "playback/tests/mocks/playbackcontrollermock.h"
 
 using namespace ::testing;
 using namespace mu::project;
@@ -101,6 +108,34 @@ protected:
         m_autoSaver->globalContext.set(m_globalContext);
         m_autoSaver->init();
 
+        m_interactive = std::make_shared<NiceMock<InteractiveMock> >();
+        ON_CALL(*m_interactive, warningSync(_, _, _, _, _, _)).WillByDefault(Invoke([this](auto&& ...) {
+            m_asked.push_back(currentPath());
+            if (m_whileAsking) {
+                m_whileAsking();
+            }
+            const IInteractive::Button answer = m_answers.empty() ? IInteractive::Button::Cancel : m_answers.front();
+            m_answers.erase(m_answers.begin(), m_answers.begin() + std::min<size_t>(1, m_answers.size()));
+            return IInteractive::Result(static_cast<int>(answer));
+        }));
+        ON_CALL(*m_interactive, closeAllDialogsSync()).WillByDefault(Return(make_ok()));
+        ON_CALL(*m_interactive, buttonData(_)).WillByDefault(Invoke([](IInteractive::Button button) {
+            return IInteractive::ButtonData(button, "");
+        }));
+
+        m_controller = std::make_shared<ProjectActionsController>(nullptr);
+        m_controller->configuration.set(m_configuration);
+        m_controller->fileSystem.set(m_fileSystem);
+        m_controller->globalContext.set(m_globalContext);
+        m_controller->projectAutoSaver.set(m_autoSaver);
+        m_controller->interactive.set(m_interactive);
+        m_controller->multiwindowsProvider.set(std::make_shared<NiceMock<mi::MultiWindowsProviderMock> >());
+        m_controller->playbackController.set(std::make_shared<NiceMock<mu::playback::PlaybackControllerMock> >());
+        const auto extensions = std::make_shared<NiceMock<extensions::ExtensionsProviderMock> >();
+        ON_CALL(*extensions, performPoint(_)).WillByDefault(Return(make_ok()));
+        m_controller->extensionsProvider.set(extensions);
+        m_controller->recentFilesController.set(std::make_shared<NiceMock<RecentFilesControllerMock> >());
+
         m_globalContext->openProjectsChanged().onNotify(nullptr, [this]() { m_listChanges++; });
         m_globalContext->currentProjectChanged().onNotify(nullptr, [this]() { m_currentChanges++; });
     }
@@ -139,6 +174,16 @@ protected:
         return score;
     }
 
+    std::string currentPath() const
+    {
+        return m_globalContext->currentProject()->path().toStdString();
+    }
+
+    void newScore()
+    {
+        m_controller->newProject();
+    }
+
     void autosave()
     {
         m_autoSaver->onTrySave();
@@ -158,6 +203,11 @@ protected:
     std::shared_ptr<NiceMock<io::FileSystemMock> > m_fileSystem;
     std::shared_ptr<mu::context::GlobalContext> m_globalContext;
     std::shared_ptr<ProjectAutoSaver> m_autoSaver;
+    std::shared_ptr<NiceMock<InteractiveMock> > m_interactive;
+    std::shared_ptr<ProjectActionsController> m_controller;
+    std::vector<IInteractive::Button> m_answers; // to the questions about changes
+    std::vector<std::string> m_asked; // the scores that were shown then
+    std::function<void()> m_whileAsking;
     std::set<std::string> m_files;
     int m_listChanges = 0;
     int m_currentChanges = 0;
@@ -298,5 +348,79 @@ TEST_F(Project_OpenProjectsTests, NewScores_StayWhereTheyAreWhenRestored)
                               "/data/new_project_2b.mscz", "/data/new_projects.mscz", "/data/my_new_project.mscz" }) {
         EXPECT_FALSE(m_autoSaver->isAutosaveOfNewlyCreatedProject(path)) << path;
     }
+}
+
+TEST_F(Project_OpenProjectsTests, Quitting_AsksAboutEveryScoreWithChanges)
+{
+    const ScorePtr a = open("/a.mscz");
+    open("/b.mscz");
+    const ScorePtr c = open("/c.mscz");
+    const ScorePtr d = open("/d.mscz");
+    m_globalContext->setCurrentProject(c->project);
+    for (const ScorePtr& score : { a, c, d }) {
+        score->change();
+    }
+
+    // One "Cancel" keeps all of them open, the shown one is first
+    m_answers = { IInteractive::Button::DontSave, IInteractive::Button::Cancel };
+    EXPECT_FALSE(m_controller->closeAllProjects(false));
+    EXPECT_EQ(m_asked, std::vector<std::string>({ "/c.mscz", "/a.mscz" }));
+    EXPECT_EQ(paths(), std::vector<std::string>({ "/a.mscz", "/b.mscz", "/c.mscz", "/d.mscz" }));
+
+    m_asked.clear();
+    m_answers = { IInteractive::Button::DontSave, IInteractive::Button::DontSave, IInteractive::Button::DontSave };
+    m_globalContext->setCurrentProject(c->project);
+    EXPECT_TRUE(m_controller->closeAllProjects(false));
+    EXPECT_EQ(m_asked, std::vector<std::string>({ "/c.mscz", "/a.mscz", "/d.mscz" }));
+    EXPECT_TRUE(paths().empty());
+}
+
+TEST_F(Project_OpenProjectsTests, ClosingAnotherOne_ShowsItOnlyForTheQuestion)
+{
+    const ScorePtr a = open("/a.mscz");
+    const ScorePtr b = open("/b.mscz");
+    const ScorePtr c = open("/c.mscz");
+
+    EXPECT_TRUE(m_controller->closeProject(b->project));
+    EXPECT_TRUE(m_asked.empty());
+    EXPECT_EQ(currentPath(), "/c.mscz");
+
+    a->change();
+    m_answers = { IInteractive::Button::Cancel, IInteractive::Button::DontSave };
+    EXPECT_FALSE(m_controller->closeProject(a->project));
+    EXPECT_EQ(paths(), std::vector<std::string>({ "/a.mscz", "/c.mscz" }));
+
+    m_globalContext->setCurrentProject(c->project);
+    EXPECT_TRUE(m_controller->closeProject(a->project));
+    EXPECT_EQ(m_asked, std::vector<std::string>({ "/a.mscz", "/a.mscz" }));
+    EXPECT_EQ(paths(), std::vector<std::string>({ "/c.mscz" }));
+    EXPECT_EQ(currentPath(), "/c.mscz");
+}
+
+TEST_F(Project_OpenProjectsTests, NothingElseIsShownDuringAQuestion)
+{
+    open("/a.mscz");
+    const ScorePtr b = open("/b.mscz");
+    b->change();
+
+    // Keyboard shortcuts work during a question
+    EXPECT_CALL(*m_interactive, open(testing::Matcher<const UriQuery&>(_))).Times(0);
+    m_whileAsking = [this]() {
+        newScore();
+        EXPECT_FALSE(m_controller->openProject(ProjectFile(io::path_t("/a.mscz"))));
+        EXPECT_FALSE(m_controller->openProject(ProjectFile()));
+        EXPECT_EQ(currentPath(), "/b.mscz");
+    };
+
+    std::string saved;
+    ON_CALL(*b->project, save(_, SaveMode::Save, _)).WillByDefault(Invoke([&](const io::path_t&, SaveMode, bool) {
+        saved = currentPath();
+        b->saveAs("/b.mscz");
+        return Ret(true);
+    }));
+    m_answers = { IInteractive::Button::Save };
+    EXPECT_TRUE(m_controller->closeOpenedProject(false));
+    EXPECT_EQ(saved, "/b.mscz");
+    EXPECT_EQ(paths(), std::vector<std::string>({ "/a.mscz" }));
 }
 }

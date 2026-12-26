@@ -456,6 +456,7 @@ MuseScore opens a new window for every score. Caleb asked for a way without all 
 | Closing the tab that is shown | The next one is shown, or the last one. Home comes when no score is left. |
 | Closing a tab in the background | The score that is shown stays. If the other one has changes, it is shown while the question about saving is there. |
 | Quitting with several changed scores | Every one is shown with its question, first the one that is open now. Cancel at any of them keeps all scores open. |
+| While a question about saving or closing waits | No other score is opened or created, so that the answer can only be about the score it names. |
 | "Close other tabs" of a part | Its score stays too, as before. |
 | Playback position | Goes to the start when another score is chosen. |
 | After a crash | All scores that were open come back. Every new score that has never been saved has its own recovery file; MuseScore has one for each window. |
