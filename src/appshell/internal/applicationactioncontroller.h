@@ -38,6 +38,7 @@
 #include "project/iconvertfiletoscorescenario.h"
 #include "audio/main/isoundfontcontroller.h"
 #include "istartupscenario.h"
+#include "iappupdater.h"
 #include "iapplication.h"
 #include "extensions/iextensioninstaller.h"
 #include "context/iglobalcontext.h"
@@ -53,6 +54,7 @@ class ApplicationActionController : public QObject, public muse::Contextable, pu
 {
     muse::GlobalInject<muse::mi::IMultiWindowsProvider> multiwindowsProvider;
     muse::GlobalInject<IAppShellConfiguration> configuration;
+    muse::GlobalInject<IAppUpdater> appUpdater;
     muse::GlobalInject<muse::languages::ILanguagesService> languagesService;
     muse::ContextInject<muse::ui::IUiActionsRegister> actionsRegister = { this };
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };

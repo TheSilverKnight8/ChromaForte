@@ -65,6 +65,14 @@ const UiActionList ApplicationUiActions::m_actions = {
              mu::context::CTX_ANY,
              TranslatableString("action", "&About Chromaforte…")
              ),
+#ifdef Q_OS_MACOS
+    UiAction("check-update",
+             mu::context::UiCtxAny,
+             mu::context::CTX_ANY,
+             TranslatableString("action", "Check for &updates…"),
+             TranslatableString("action", "Check for updates")
+             ),
+#endif
     UiAction("about-qt",
              mu::context::UiCtxAny,
              mu::context::CTX_ANY,

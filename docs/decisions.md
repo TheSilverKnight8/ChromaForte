@@ -137,7 +137,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs, 0.10.0 for the updates. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -157,7 +157,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | MuseScore.com and Audio.com: signing in, saving, publishing, sharing | |
 | Muse Sounds: the download page and the sounds themselves | Chromaforte does not load Muse Sounds that are already on the computer. |
 | Learn tab, and the video and Muse Sounds pages at first start | |
-| Update notices and the welcome window | They advertise MuseScore and its services. |
+| MuseScore's update notices and the welcome window | They advertise MuseScore and its services. Chromaforte has its own updates: see [Mac version](#mac-version). |
 | "Convert" (PDF to score) | It is done by MuseScore.com. |
 | "Ask for help" in the Help menu | It posts to MuseScore's forum. The link to MuseScore's handbook stays. |
 
@@ -170,6 +170,12 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Building | By GitHub, only when a commit message contains `[mac build]` or the workflow is started by hand. The app appears on the repository's Releases page. | Mac build time comes out of the account's monthly allowance. |
 | Macs | One app for Apple and Intel chips. | |
 | Signing | Without a paid Apple certificate. macOS asks to allow the app once, in System Settings > Privacy & Security. | |
+| Updates | The app looks for a newer version each time it opens, once a day while it stays open, and from **Check for updates…** in the app menu. It shows what it found and installs it only when told to, then restarts. | Caleb: auto-updates, like Board Game Sandbox. |
+| Unsaved changes | Updating quits the app the usual way, so it asks about unsaved scores first. With Cancel the app stays open, and the update goes in when it is next quit. | |
+| What installs them | [Sparkle](https://sparkle-project.org) 2.11.1 (MIT license), which many Mac apps use. It is added to the app when that is packaged. | MuseScore's own updater only downloads the disk image; replacing the app is left to the user. |
+| Which builds | A Mac build of `main` becomes the latest release and is offered as an update. A build of another branch is a test version: it is on the Releases page only. An update is recognised by its build number, so a second build of the same version counts too. | |
+| Where they come from | The `appcast.xml` of the latest release. The repository has to stay public: installed copies fetch it without signing in. | Caleb: keep it public. |
+| Signature of updates | Every update is signed with Caleb's key, the repository secret `UPDATE_SIGNING_KEY`. The app has the public half (`buildscripts/packaging/macOS/update_public_key.txt`) and refuses anything else. | Without a paid certificate, this is what shows that an update is genuine. |
 
 ## Claude Code's calls in Stage 3 (revisable)
 

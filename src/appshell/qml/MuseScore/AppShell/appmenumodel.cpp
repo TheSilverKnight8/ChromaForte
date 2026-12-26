@@ -444,6 +444,9 @@ MenuItem* AppMenuModel::makeHelpMenu(bool addDiagnosticsSubMenu)
     }
 
     helpItems << makeMenuItem("about-musescore", MenuItemRole::AboutRole);
+    if (appUpdater()->isAvailable()) {
+        helpItems << makeMenuItem("check-update", MenuItemRole::ApplicationSpecificRole);
+    }
     helpItems << makeMenuItem("about-qt", MenuItemRole::AboutQtRole);
     helpItems << makeMenuItem("about-musicxml");
     helpItems << makeMenuItem("accessibility-statement");

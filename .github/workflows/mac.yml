@@ -1,5 +1,8 @@
 # Builds the Mac version of Chromaforte and puts it on the repository's Releases page.
 #
+# A build of main becomes the latest release: installed copies of Chromaforte offer it as an update.
+# A build of any other branch is only a test version on that page.
+#
 # Mac build time comes out of the account's monthly allowance, so this only runs when it is asked for:
 # with "[mac build]" in the message of a pushed commit, or with "Run workflow" on the Actions page.
 
@@ -39,6 +42,7 @@ jobs:
           bash buildscripts/ci/tools/setup_ccache_config.sh
           bash buildscripts/ci/macos/install_qt.sh
           bash buildscripts/ci/macos/download_dependencies.sh
+          SPARKLE_DIR="$RUNNER_TEMP/sparkle" bash buildscripts/ci/macos/download_sparkle.sh
 
       - name: Build
         env:
@@ -62,7 +66,9 @@ jobs:
           key: mac-ccache-${{ github.run_id }}
 
       - name: Package
-        run: bash buildscripts/packaging/macOS/package_chromaforte.sh
+        env:
+          CHROMAFORTE_BUILD_NUMBER: ${{ github.run_number }}
+        run: SPARKLE_DIR="$RUNNER_TEMP/sparkle" bash buildscripts/packaging/macOS/package_chromaforte.sh
 
       # Kept first, so that a problem with the Releases page cannot lose a finished build
       - name: Keep the app
@@ -90,13 +96,23 @@ jobs:
       - name: Add to the Releases page
         env:
           GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_KEY: ${{ github.ref == 'refs/heads/main' && secrets.UPDATE_SIGNING_KEY || '' }}
         run: |
           VERSION=$(sed -n 's/^set(CHROMAFORTE_VERSION "\(.*\)")/\1/p' version.cmake)
           TAG="v$VERSION-build$GITHUB_RUN_NUMBER"
+          if [ "$GITHUB_REF" = refs/heads/main ]; then
+            URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/Chromaforte-$VERSION.dmg"
+            bash buildscripts/packaging/macOS/make_appcast.sh "app/Chromaforte-$VERSION.dmg" "$GITHUB_RUN_NUMBER" "$URL" > app/appcast.xml
+            KIND=--latest
+            NOTES="For Mac. Built from commit $GITHUB_SHA."
+          else
+            KIND=--prerelease
+            NOTES="Test version for Mac. Built from commit $GITHUB_SHA."
+          fi
           release() {
-            gh release create "$TAG" app/*.dmg --prerelease "$@" \
+            gh release create "$TAG" app/* "$KIND" "$@" \
               --title "Chromaforte $VERSION (build $GITHUB_RUN_NUMBER)" \
-              --notes "Test version for Mac. Built from commit $GITHUB_SHA."
+              --notes "$NOTES"
           }
           # GitHub can refuse a release on a branch's commit. Then the tag goes on main; the notes name the right commit.
           release --target "$GITHUB_SHA" || release

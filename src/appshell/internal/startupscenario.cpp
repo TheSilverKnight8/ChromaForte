@@ -169,6 +169,11 @@ void StartupScenario::runAfterSplashScreen()
             muse::async::Channel<Uri> mut = opened;
             mut.disconnect(this);
             m_startupCompleted = true;
+
+            //! NOTE The first launch setup would be in front of the update's windows and block them
+            if (multiwindowsProvider()->windowCount() == 1 && configuration()->hasCompletedFirstLaunchSetup()) {
+                appUpdater()->checkOnStartup();
+            }
         });
     });
 

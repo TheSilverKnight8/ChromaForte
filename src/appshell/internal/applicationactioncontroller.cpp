@@ -74,6 +74,10 @@ void ApplicationActionController::init()
     dispatcher()->reg(this, "accessibility-statement", this, &ApplicationActionController::openAccessibilityStatementPage);
     dispatcher()->reg(this, "preference-dialog", this, &ApplicationActionController::openPreferencesDialog);
 
+    dispatcher()->reg(this, "check-update", [this]() {
+        appUpdater()->checkForUpdates();
+    });
+
     dispatcher()->reg(this, "revert-factory", this, &ApplicationActionController::revertToFactorySettings);
 
     dispatcher()->reg(this, "manage-plugins", [this]() {
