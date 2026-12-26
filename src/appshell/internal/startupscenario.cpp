@@ -170,7 +170,8 @@ void StartupScenario::runAfterSplashScreen()
             mut.disconnect(this);
             m_startupCompleted = true;
 
-            if (multiwindowsProvider()->windowCount() == 1) {
+            //! NOTE The first launch setup would be in front of the update's windows and block them
+            if (multiwindowsProvider()->windowCount() == 1 && configuration()->hasCompletedFirstLaunchSetup()) {
                 appUpdater()->checkOnStartup();
             }
         });
