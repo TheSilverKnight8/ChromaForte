@@ -22,6 +22,8 @@
 #ifndef MU_CONTEXT_IGLOBALCONTEXT_H
 #define MU_CONTEXT_IGLOBALCONTEXT_H
 
+#include <vector>
+
 #include "async/notification.h"
 #include "modularity/imoduleinterface.h"
 #include "project/inotationproject.h"
@@ -39,6 +41,13 @@ public:
     virtual void setCurrentProject(const project::INotationProjectPtr& project) = 0;
     virtual project::INotationProjectPtr currentProject() const = 0;
     virtual muse::async::Notification currentProjectChanged() const = 0;
+
+    //! Chromaforte: the scores that are open in this window, in the order of their tabs.
+    //! A project that is made the current one is opened by that, and with no current project (nullptr) all are closed.
+    virtual std::vector<project::INotationProjectPtr> openProjects() const = 0;
+    virtual muse::async::Notification openProjectsChanged() const = 0;
+    //! When it is the current project, the one next to it becomes the current one
+    virtual void closeProject(const project::INotationProjectPtr& project) = 0;
 
     virtual notation::IMasterNotationPtr currentMasterNotation() const = 0;
     virtual muse::async::Notification currentMasterNotationChanged() const = 0;

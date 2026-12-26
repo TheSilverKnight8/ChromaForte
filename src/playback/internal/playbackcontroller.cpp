@@ -137,8 +137,19 @@ void PlaybackController::init()
 
     globalContext()->currentProjectChanged().onNotify(this, [this]() {
         if (m_currentSequenceId != -1) {
+            const bool wasPlaying = isPlaying();
+            if (wasPlaying) {
+                stop();
+            }
+
             resetCurrentSequence();
+
+            if (wasPlaying) {
+                m_isPlayingChanged.notify();
+            }
         }
+
+        const int request = ++m_sequenceRequest;
 
         if (!globalContext()->currentProject()) {
             return;
@@ -146,7 +157,11 @@ void PlaybackController::init()
 
         m_loadingProgress.start();
 
-        playback()->addSequence().onResolve(this, [this](const TrackSequenceId& sequenceId) {
+        playback()->addSequence().onResolve(this, [this, request](const TrackSequenceId& sequenceId) {
+            if (request != m_sequenceRequest) { // Chromaforte: another score was chosen in the meantime
+                playback()->removeSequence(sequenceId);
+                return;
+            }
             setupNewCurrentSequence(sequenceId);
         });
     });
@@ -550,11 +565,6 @@ INotationSelectionRangePtr PlaybackController::selectionRange() const
 INotationInteractionPtr PlaybackController::interaction() const
 {
     return m_notation ? m_notation->interaction() : nullptr;
-}
-
-uint64_t PlaybackController::notationPlaybackKey() const
-{
-    return reinterpret_cast<uint64_t>(notationPlayback().get());
 }
 
 void PlaybackController::onNotationChanged()
@@ -1051,6 +1061,18 @@ void PlaybackController::resetCurrentSequence()
 
     m_seqAsyncReceiver.async_disconnectAll();
 
+    // Chromaforte: the score may stay open in its tab
+    if (m_sequencePlayback) {
+        m_sequencePlayback->trackAdded().disconnect(this);
+        m_sequencePlayback->trackRemoved().disconnect(this);
+        m_sequencePlayback->totalPlayTimeChanged().disconnect(this);
+        m_sequencePlayback = nullptr;
+    }
+    if (m_sequenceAudioSettings) {
+        m_sequenceAudioSettings->auxSoloMuteStateChanged().disconnect(this);
+        m_sequenceAudioSettings = nullptr;
+    }
+
     m_currentTick = 0;
 
     playback()->removeSequence(m_currentSequenceId);
@@ -1147,13 +1169,13 @@ void PlaybackController::doAddTrack(const InstrumentTrackId& instrumentTrackId, 
         }
     }
 
-    uint64_t playbackKey = notationPlaybackKey();
+    const TrackSequenceId sequenceId = m_currentSequenceId; // Chromaforte: a score that is chosen again has a new one
 
     playback()->addTrack(m_currentSequenceId, title, std::move(playbackData), { std::move(inParams), std::move(outParams) })
     .onResolve(this, [=](const TrackId trackId, const AudioParams& appliedParams) {
         //! NOTE It may be that while we were adding a track, the notation was already closed (or opened another)
         //! This situation can be if the notation was opened and immediately closed.
-        if (notationPlaybackKey() != playbackKey) {
+        if (m_currentSequenceId != sequenceId) {
             return;
         }
 
@@ -1185,8 +1207,12 @@ void PlaybackController::doAddTrack(const InstrumentTrackId& instrumentTrackId, 
             }
         }
     })
-    .onReject(this, [instrumentTrackId, onFinished](int code, const std::string& msg) {
+    .onReject(this, [this, sequenceId, onFinished](int code, const std::string& msg) {
         LOGE() << "can't add a new track, code: [" << code << "] " << msg;
+
+        if (m_currentSequenceId != sequenceId) {
+            return;
+        }
 
         onFinished();
     });
@@ -1209,13 +1235,13 @@ void PlaybackController::addAuxTrack(aux_channel_idx_t index, bool projectHadNoA
     }
 
     std::string title = resolveAuxTrackTitle(index, outParams, false);
-    uint64_t playbackKey = notationPlaybackKey();
+    const TrackSequenceId sequenceId = m_currentSequenceId; // Chromaforte: a score that is chosen again has a new one
 
     playback()->addAuxTrack(m_currentSequenceId, title, outParams)
     .onResolve(this, [=](const TrackId trackId, const AudioOutputParams& appliedParams) {
         //! NOTE It may be that while we were adding a track, the notation was already closed (or opened another)
         //! This situation can be if the notation was opened and immediately closed.
-        if (notationPlaybackKey() != playbackKey) {
+        if (m_currentSequenceId != sequenceId) {
             return;
         }
 
@@ -1228,8 +1254,12 @@ void PlaybackController::addAuxTrack(aux_channel_idx_t index, bool projectHadNoA
 
         m_trackAdded.send(trackId);
     })
-    .onReject(this, [onFinished](int code, const std::string& msg) {
+    .onReject(this, [this, sequenceId, onFinished](int code, const std::string& msg) {
         LOGE() << "can't add a new aux track, code: [" << code << "] " << msg;
+
+        if (m_currentSequenceId != sequenceId) {
+            return;
+        }
 
         onFinished();
     });
@@ -1331,6 +1361,9 @@ void PlaybackController::setupNewCurrentSequence(const TrackSequenceId sequenceI
 
     const audio::AudioOutputParams& masterOutputParams = audioSettings()->masterAudioOutputParams();
     playback()->setMasterOutputParams(masterOutputParams);
+
+    m_sequencePlayback = notationPlayback();
+    m_sequenceAudioSettings = audioSettings();
 
     subscribeOnAudioParamsChanges();
     setupSequenceTracks();

@@ -37,6 +37,10 @@ public:
     project::INotationProjectPtr currentProject() const override;
     muse::async::Notification currentProjectChanged() const override;
 
+    std::vector<project::INotationProjectPtr> openProjects() const override;
+    muse::async::Notification openProjectsChanged() const override;
+    void closeProject(const project::INotationProjectPtr& project) override;
+
     notation::IMasterNotationPtr currentMasterNotation() const override;
     muse::async::Notification currentMasterNotationChanged() const override;
 
@@ -48,7 +52,17 @@ public:
     IPlaybackStatePtr playbackState() const override;
 
 private:
+    struct OpenProject {
+        project::INotationProjectPtr project;
+        notation::INotationWeakPtr notation; // the score or the part that was last shown
+    };
+
+    std::vector<OpenProject>::iterator find(const project::INotationProjectPtr& project);
+    void doSetCurrentProject(const project::INotationProjectPtr& project);
     void doSetCurrentNotation(const notation::INotationPtr& notation);
+
+    std::vector<OpenProject> m_openProjects;
+    muse::async::Notification m_openProjectsChanged;
 
     project::INotationProjectPtr m_currentProject;
     muse::async::Notification m_currentProjectChanged;

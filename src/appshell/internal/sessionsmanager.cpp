@@ -22,6 +22,8 @@
 
 #include "sessionsmanager.h"
 
+#include "containers.h"
+
 using namespace mu::appshell;
 using namespace muse;
 using namespace muse::actions;
@@ -30,13 +32,13 @@ void SessionsManager::init()
 {
     update();
 
-    globalContext()->currentProjectChanged().onNotify(this, [this]() {
+    globalContext()->openProjectsChanged().onNotify(this, [this]() {
         update();
 
-        if (auto project = globalContext()->currentProject()) {
+        for (const project::INotationProjectPtr& project : globalContext()->openProjects()) {
             project->pathChanged().onNotify(this, [this]() {
                 update();
-            });
+            }, Asyncable::Mode::SetReplace);
         }
     });
 }
@@ -77,25 +79,24 @@ void SessionsManager::reset()
 
 void SessionsManager::update()
 {
-    muse::io::path_t newProjectPath;
-
-    if (auto project = globalContext()->currentProject()) {
-        newProjectPath = project->isNewlyCreated() ? projectConfiguration()->newProjectTemporaryPath() : project->path();
+    io::paths_t paths;
+    for (const project::INotationProjectPtr& project : globalContext()->openProjects()) {
+        paths.push_back(projectAutoSaver()->projectPath(project));
     }
 
-    if (newProjectPath == m_lastOpenedProjectPath) {
-        return;
+    for (const muse::io::path_t& path : m_openedProjectsPaths) {
+        if (!muse::contains(paths, path)) {
+            removeProjectFromSession(path);
+        }
     }
 
-    if (!m_lastOpenedProjectPath.empty()) {
-        removeProjectFromSession(m_lastOpenedProjectPath);
+    for (const muse::io::path_t& path : paths) {
+        if (!muse::contains(m_openedProjectsPaths, path)) {
+            addProjectToSession(path);
+        }
     }
 
-    if (!newProjectPath.empty()) {
-        addProjectToSession(newProjectPath);
-    }
-
-    m_lastOpenedProjectPath = newProjectPath;
+    m_openedProjectsPaths = paths;
 }
 
 void SessionsManager::removeProjectFromSession(const muse::io::path_t& projectPath)

@@ -23,6 +23,8 @@
 
 #include "muse_framework_config.h"
 
+#include <algorithm>
+
 #include <QBuffer>
 #include <QEventLoop>
 #include <QFileInfo>
@@ -72,7 +74,7 @@ void ProjectActionsController::init()
     dispatcher()->reg(this, "file-close", [this]() {
         auto anyInstanceWithoutProject = multiwindowsProvider()->isHasWindowWithoutProject();
         bool ok = closeOpenedProject();
-        if (ok && anyInstanceWithoutProject) {
+        if (ok && anyInstanceWithoutProject && !isAnyProjectOpened()) {
             //! NOTE: we need to call `quit` in the next event loop due to controlling the lifecycle of this method
             async::Async::call(this, [this]() {
                 dispatcher()->dispatch("quit", ActionData::make_arg1<bool>(false));
@@ -260,7 +262,8 @@ Ret ProjectActionsController::openProject(const muse::io::path_t& givenPath, con
     }
 
     //! Step 2. If the project is already open in the current window, then just switch to showing the notation
-    if (isProjectOpened(actualPath)) {
+    if (const INotationProjectPtr project = openedProject(actualPath)) {
+        globalContext()->setCurrentProject(project);
         return doFinishOpenProject();
     }
 
@@ -270,21 +273,9 @@ Ret ProjectActionsController::openProject(const muse::io::path_t& givenPath, con
         return make_ret(Ret::Code::Ok);
     }
 
-    //! Step 4. Check, if a any project is already open in the current window,
-    //! then create a new instance
-    if (globalContext()->currentProject()) {
-        QStringList args;
-        args << actualPath.toQString();
+    //! Chromaforte: the projects that are already open in the current window stay open, each has a tab
 
-        if (!displayNameOverride.isEmpty()) {
-            args << "--score-display-name-override" << displayNameOverride;
-        }
-
-        multiwindowsProvider()->openNewWindow(args);
-        return make_ret(Ret::Code::Ok);
-    }
-
-    //! Step 5. If it's a cloud project, download the latest version
+    //! Step 4. If it's a cloud project, download the latest version
     if (configuration()->isCloudProject(actualPath) && !configuration()->isLegacyCloudProject(actualPath)) {
         bool isCloudAvailable = museScoreComService()->authorization()->checkCloudIsAvailable();
         if (isCloudAvailable) {
@@ -301,7 +292,7 @@ Ret ProjectActionsController::openProject(const muse::io::path_t& givenPath, con
         return ret;
     }
 
-    //! Step 6. Open project in the current window
+    //! Step 5. Open project in the current window
     return doOpenProject(actualPath);
 }
 
@@ -332,6 +323,7 @@ RetVal<INotationProjectPtr> ProjectActionsController::loadProject(const muse::io
 
     if (projectAutoSaver()->isAutosaveOfNewlyCreatedProject(filePath)) {
         project->markAsNewlyCreated();
+        projectAutoSaver()->setNewProjectPath(project, filePath);
     }
 
     return RetVal<INotationProjectPtr>::make_ok(project);
@@ -608,7 +600,8 @@ Ret ProjectActionsController::openScoreFromMuseScoreCom(const QUrl& url)
         muse::io::path_t projectPath = configuration()->cloudProjectPath(scoreId);
 
         // either in this instance
-        if (isProjectOpened(projectPath)) {
+        if (const INotationProjectPtr project = openedProject(projectPath)) {
+            globalContext()->setCurrentProject(project);
             return doFinishOpenProject();
         }
 
@@ -617,19 +610,6 @@ Ret ProjectActionsController::openScoreFromMuseScoreCom(const QUrl& url)
             multiwindowsProvider()->activateWindowWithProject(projectPath);
             return muse::make_ok();
         }
-    }
-
-    // Check if this instance already has an open project
-    if (globalContext()->currentProject()) {
-        QStringList args;
-        args << url.toString();
-
-        if (!scoreInfo.val.title.isEmpty()) {
-            args << "--score-display-name-override" << scoreInfo.val.title;
-        }
-
-        multiwindowsProvider()->openNewWindow(args);
-        return muse::make_ok();
     }
 
     QUrlQuery query(url);
@@ -659,28 +639,26 @@ Ret ProjectActionsController::openPageIfNeed(Uri pageUri)
     return make_ret(Ret::Code::Ok);
 }
 
+INotationProjectPtr ProjectActionsController::openedProject(const muse::io::path_t& scorePath) const
+{
+    for (const INotationProjectPtr& project : globalContext()->openProjects()) {
+        LOGD() << "project->path: " << project->path() << ", check path: " << scorePath;
+        if (project->path() == scorePath) {
+            return project;
+        }
+    }
+
+    return nullptr;
+}
+
 bool ProjectActionsController::isProjectOpened(const muse::io::path_t& scorePath) const
 {
-    auto project = globalContext()->currentProject();
-    if (!project) {
-        return false;
-    }
-
-    LOGD() << "project->path: " << project->path() << ", check path: " << scorePath;
-    if (project->path() == scorePath) {
-        return true;
-    }
-
-    return false;
+    return openedProject(scorePath) != nullptr;
 }
 
 bool ProjectActionsController::isAnyProjectOpened() const
 {
-    auto project = globalContext()->currentProject();
-    if (project) {
-        return true;
-    }
-    return false;
+    return !globalContext()->openProjects().empty();
 }
 
 void ProjectActionsController::newProject()
@@ -699,17 +677,6 @@ void ProjectActionsController::newProject()
     DEFER {
         m_isProjectProcessing = false;
     };
-
-    if (globalContext()->currentProject()) {
-        if (multiwindowsProvider()->isHasWindowWithoutProject()) {
-            multiwindowsProvider()->activateWindowWithoutProject({ "file-new" });
-            return;
-        }
-        QStringList args;
-        args << "--session-type" << "start-with-new";
-        multiwindowsProvider()->openNewWindow(args);
-        return;
-    }
 
     auto promise = interactive()->open(NEW_SCORE_URI);
     promise.onResolve(this, [this](const Val&) {
@@ -747,25 +714,13 @@ bool ProjectActionsController::closeOpenedProject(bool goToHome)
         playbackController()->reset();
     }
 
-    bool result = true;
-
-    if (project->needSave().val) {
-        IInteractive::Button btn = askAboutSavingScore(project);
-
-        if (btn == IInteractive::Button::Cancel) {
-            result = false;
-        } else if (btn == IInteractive::Button::Save) {
-            result = saveProject();
-        } else if (btn == IInteractive::Button::DontSave) {
-            result = true;
-        }
-    }
+    const bool result = saveBeforeClosingIfNeed();
 
     if (result) {
         interactive()->closeAllDialogsSync();
-        globalContext()->setCurrentProject(nullptr);
+        globalContext()->closeProject(project);
 
-        if (goToHome) {
+        if (goToHome && !isAnyProjectOpened()) {
             Ret ret = openPageIfNeed(HOME_PAGE_URI);
             if (!ret) {
                 LOGE() << ret.toString();
@@ -774,6 +729,97 @@ bool ProjectActionsController::closeOpenedProject(bool goToHome)
     }
 
     return result;
+}
+
+//! Asks about the changes in the current project. False when it has to stay open.
+bool ProjectActionsController::saveBeforeClosingIfNeed()
+{
+    const INotationProjectPtr project = currentNotationProject();
+    if (!project->needSave().val) {
+        return true;
+    }
+
+    const IInteractive::Button btn = askAboutSavingScore(project);
+    if (btn == IInteractive::Button::Save) {
+        return saveProject();
+    }
+
+    return btn != IInteractive::Button::Cancel;
+}
+
+bool ProjectActionsController::closeProject(const INotationProjectPtr& projectToClose)
+{
+    const INotationProjectPtr project = projectToClose;
+    const INotationProjectPtr current = currentNotationProject();
+    if (!project || project == current) {
+        return closeOpenedProject();
+    }
+
+    if (m_isProjectClosing || m_isProjectSaving || m_isProjectUploading) {
+        return false;
+    }
+
+    if (!project->needSave().val) {
+        globalContext()->closeProject(project);
+        return true;
+    }
+
+    // It is shown while the question about its changes is there
+    globalContext()->setCurrentProject(project);
+    if (!closeOpenedProject()) {
+        return false;
+    }
+
+    globalContext()->setCurrentProject(current);
+    return true;
+}
+
+//! First all questions are asked, so that nothing has been closed yet when one of them is cancelled
+bool ProjectActionsController::closeAllProjects(bool goToHome)
+{
+    if (m_isProjectClosing || m_isProjectSaving || m_isProjectUploading) {
+        return false;
+    }
+
+    m_isProjectClosing = true;
+    DEFER {
+        m_isProjectClosing = false;
+    };
+
+    if (!isAnyProjectOpened()) {
+        return true;
+    }
+
+    if (playbackController()->isPlaying()) {
+        playbackController()->reset();
+    }
+
+    std::vector<INotationProjectPtr> projects = globalContext()->openProjects();
+    std::stable_partition(projects.begin(), projects.end(), [current = currentNotationProject()](const INotationProjectPtr& p) {
+        return p == current;
+    });
+
+    for (const INotationProjectPtr& project : projects) {
+        if (!project->needSave().val) {
+            continue;
+        }
+        globalContext()->setCurrentProject(project);
+        if (!saveBeforeClosingIfNeed()) {
+            return false;
+        }
+    }
+
+    interactive()->closeAllDialogsSync();
+    globalContext()->setCurrentProject(nullptr);
+
+    if (goToHome) {
+        Ret ret = openPageIfNeed(HOME_PAGE_URI);
+        if (!ret) {
+            LOGE() << ret.toString();
+        }
+    }
+
+    return true;
 }
 
 IInteractive::Button ProjectActionsController::askAboutSavingScore(INotationProjectPtr project)
@@ -1745,7 +1791,10 @@ void ProjectActionsController::revertCorruptedScoreToLastSaved()
         Ret ret = doOpenProject(filePath);
         if (!ret) {
             LOGE() << ret.toString();
+            return;
         }
+
+        globalContext()->closeProject(currentProject);
     });
 }
 

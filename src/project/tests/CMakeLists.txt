@@ -32,12 +32,16 @@ set(MODULE_TEST_SRC
     ${CMAKE_CURRENT_LIST_DIR}/deletecloudscorescenario_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/recentfilescontroller_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/projectaudiosettings_tests.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/openprojects_tests.cpp
     ${CMAKE_CURRENT_LIST_DIR}/../../playback/tests/mocks/playbackconfigurationmock.h
 )
 
 set(MODULE_TEST_DATA_ROOT "${CMAKE_CURRENT_LIST_DIR}/data")
 
-set(MODULE_TEST_LINK project)
+set(MODULE_TEST_LINK
+    project
+    context
+)
 
 include(SetupGTest)
 

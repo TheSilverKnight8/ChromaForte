@@ -96,11 +96,14 @@ public:
     bool isFileSupported(const muse::io::path_t& path) const override;
     muse::Ret openProject(const ProjectFile& file) override;
     bool closeOpenedProject(bool goToHome = true) override;
+    bool closeProject(const INotationProjectPtr& projectToClose) override;
+    bool closeAllProjects(bool goToHome = true) override;
     bool saveProject(const muse::io::path_t& path = muse::io::path_t()) override;
     bool saveProjectLocally(
         const muse::io::path_t& path = muse::io::path_t(), SaveMode saveMode = SaveMode::Save, bool createBackup = true) override;
 
     // mi::IProjectProvider
+    INotationProjectPtr openedProject(const muse::io::path_t& scorePath) const;
     bool isProjectOpened(const muse::io::path_t& scorePath) const override;
     bool isAnyProjectOpened() const override;
 
@@ -133,6 +136,7 @@ private:
     void warnProjectCriticallyCorrupted(const muse::String& projectName, const std::string& errorText);
     void warnProjectCannotBeOpened(const muse::Ret& ret, const muse::io::path_t& filepath);
 
+    bool saveBeforeClosingIfNeed();
     muse::IInteractive::Button askAboutSavingScore(INotationProjectPtr project);
 
     muse::Ret canSaveProject() const;

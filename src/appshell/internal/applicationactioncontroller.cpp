@@ -256,7 +256,7 @@ bool ApplicationActionController::quit(bool isAllInstances, const muse::io::path
         m_quiting = false;
     };
 
-    if (!projectFilesController()->closeOpenedProject(false)) {
+    if (!projectFilesController()->closeAllProjects(false)) {
         return false;
     }
 
@@ -282,7 +282,7 @@ bool ApplicationActionController::quit(bool isAllInstances, const muse::io::path
 
 void ApplicationActionController::restart()
 {
-    if (projectFilesController()->closeOpenedProject(false)) {
+    if (projectFilesController()->closeAllProjects(false)) {
         if (multiwindowsProvider()->windowCount() == 1) {
             application()->restart();
         } else {

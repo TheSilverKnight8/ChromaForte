@@ -280,7 +280,7 @@ void MixerPanelModel::setupConnections()
         if (MixerChannelItem* item = findChannelItem(trackId)) {
             item->loadSoloMuteState(std::move(newSoloMuteState));
         }
-    });
+    }, Asyncable::Mode::SetReplace);
 
     playback()->inputParamsChanged().onReceive(
         this, [this](const TrackSequenceId sequenceId, const TrackId trackId, AudioInputParams params) {
@@ -291,7 +291,7 @@ void MixerPanelModel::setupConnections()
         if (MixerChannelItem* item = findChannelItem(trackId)) {
             item->loadInputParams(std::move(params));
         }
-    });
+    }, Asyncable::Mode::SetReplace);
 
     playback()->outputParamsChanged().onReceive(
         this, [this](const TrackSequenceId sequenceId, const TrackId trackId, AudioOutputParams params) {
@@ -302,7 +302,7 @@ void MixerPanelModel::setupConnections()
         if (MixerChannelItem* item = findChannelItem(trackId)) {
             loadOutputParams(item, std::move(params));
         }
-    });
+    }, Asyncable::Mode::SetReplace);
 
     playback()->masterOutputParamsChanged().onReceive(this,
                                                       [this](AudioOutputParams params) {
@@ -320,7 +320,7 @@ void MixerPanelModel::setupConnections()
                 it.value()->setTitle(QString::fromStdString(name));
             }
         }
-    });
+    }, Asyncable::Mode::SetReplace);
 
     configuration()->isAuxChannelVisibleChanged().onReceive(this, [this](aux_channel_idx_t index, bool visible) {
         const auto& auxMap = controller()->auxTrackIdMap();
@@ -337,7 +337,7 @@ void MixerPanelModel::setupConnections()
         } else {
             removeItem(trackId);
         }
-    });
+    }, Asyncable::Mode::SetReplace);
 }
 
 int MixerPanelModel::resolveInsertIndex(const engraving::InstrumentTrackId& newInstrumentTrackId) const

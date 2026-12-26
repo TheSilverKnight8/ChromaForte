@@ -22,6 +22,9 @@
 #ifndef MU_PROJECT_PROJECTAUTOSAVER_H
 #define MU_PROJECT_PROJECTAUTOSAVER_H
 
+#include <map>
+#include <set>
+
 #include <QTimer>
 
 #include "async/asyncable.h"
@@ -29,7 +32,7 @@
 #include "modularity/ioc.h"
 #include "context/iglobalcontext.h"
 #include "io/ifilesystem.h"
-#include "iprojectconfiguration.h"
+#include "../iprojectconfiguration.h"
 
 #include "../iprojectautosaver.h"
 
@@ -52,20 +55,25 @@ public:
 
     bool isAutosaveOfNewlyCreatedProject(const muse::io::path_t& projectPath) const override;
 
+    muse::io::path_t projectPath(const INotationProjectPtr& project) const override;
+    void setNewProjectPath(const INotationProjectPtr& project, const muse::io::path_t& path) override;
+
     muse::io::path_t projectOriginalPath(const muse::io::path_t& projectAutoSavePath) const override;
     muse::io::path_t projectAutoSavePath(const muse::io::path_t& projectPath) const override;
 
 private:
-    INotationProjectPtr currentProject() const;
+    friend class Project_OpenProjectsTests;
 
+    void onOpenProjectsChanged();
     void update();
 
     void onTrySave();
-
-    muse::io::path_t projectPath(INotationProjectPtr project) const;
+    void trySave(const INotationProjectPtr& project);
 
     QTimer m_timer;
-    muse::io::path_t m_lastProjectPathNeedingAutosave;
+    std::set<const INotationProject*> m_projects; // the open ones
+    mutable std::map<const INotationProject*, muse::io::path_t> m_newProjectPaths;
+    std::set<muse::io::path_t> m_unsavedProjectPaths;
 };
 }
 

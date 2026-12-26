@@ -21,8 +21,13 @@
  */
 #include "projectautosaver.h"
 
+#include <algorithm>
+
+#include <QRegularExpression>
+
 #include "engraving/infrastructure/mscio.h"
 
+#include "containers.h"
 #include "defer.h"
 #include "log.h"
 
@@ -55,29 +60,45 @@ void ProjectAutoSaver::init()
         m_timer.setInterval(minutes * 60000);
     });
 
-    update();
+    onOpenProjectsChanged();
 
-    globalContext()->currentProjectChanged().onNotify(this, [this]() {
-        if (auto project = currentProject()) {
-            if (project->isNewlyCreated() && !project->isImported()) {
-                Ret ret = project->save(configuration()->newProjectTemporaryPath(), SaveMode::AutoSave);
-                if (!ret) {
-                    LOGE() << "[autosave] failed to save project, err: " << ret.toString();
-                    return;
-                }
-            }
+    globalContext()->openProjectsChanged().onNotify(this, [this]() {
+        onOpenProjectsChanged();
+    });
+}
 
-            project->pathChanged().onNotify(this, [this]() {
-                update();
-            });
+void ProjectAutoSaver::onOpenProjectsChanged()
+{
+    std::set<const INotationProject*> projects;
 
-            project->needSave().notification.onNotify(this, [this]() {
-                update();
-            });
+    for (const INotationProjectPtr& project : globalContext()->openProjects()) {
+        projects.insert(project.get());
+        if (muse::contains(m_projects, static_cast<const INotationProject*>(project.get()))) {
+            continue;
         }
 
-        update();
+        if (project->isNewlyCreated() && !project->isImported()) {
+            Ret ret = project->save(projectPath(project), SaveMode::AutoSave);
+            if (!ret) {
+                LOGE() << "[autosave] failed to save project, err: " << ret.toString();
+            }
+        }
+
+        project->pathChanged().onNotify(this, [this]() {
+            update();
+        });
+
+        project->needSave().notification.onNotify(this, [this]() {
+            update();
+        });
+    }
+
+    m_projects = std::move(projects);
+    muse::remove_if(m_newProjectPaths, [this](const auto& pair) {
+        return !muse::contains(m_projects, pair.first);
     });
+
+    update();
 }
 
 bool ProjectAutoSaver::projectHasUnsavedChanges(const muse::io::path_t& projectPath) const
@@ -98,7 +119,16 @@ void ProjectAutoSaver::removeProjectUnsavedChanges(const muse::io::path_t& proje
 
 bool ProjectAutoSaver::isAutosaveOfNewlyCreatedProject(const muse::io::path_t& projectPath) const
 {
-    return projectPath == configuration()->newProjectTemporaryPath();
+    static const QRegularExpression NUMBER("^(_[0-9]+)?$");
+
+    const muse::io::path_t first = configuration()->newProjectTemporaryPath();
+    const QString name = io::completeBasename(projectPath).toQString();
+    const QString firstName = io::completeBasename(first).toQString();
+
+    return io::dirpath(projectPath) == io::dirpath(first)
+           && io::suffix(projectPath) == io::suffix(first)
+           && name.startsWith(firstName)
+           && NUMBER.match(name.mid(firstName.size())).hasMatch();
 }
 
 muse::io::path_t ProjectAutoSaver::projectOriginalPath(const muse::io::path_t& projectAutoSavePath) const
@@ -117,28 +147,30 @@ muse::io::path_t ProjectAutoSaver::projectAutoSavePath(const muse::io::path_t& p
     return engraving::containerPath(projectPath).appendingSuffix(AUTOSAVE_SUFFIX);
 }
 
-INotationProjectPtr ProjectAutoSaver::currentProject() const
-{
-    return globalContext()->currentProject();
-}
-
+//! The changes of a score that has no unsaved ones any more, or that was closed, are not kept
 void ProjectAutoSaver::update()
 {
     TRACEFUNC;
 
-    muse::io::path_t newProjectPath;
+    std::set<muse::io::path_t> unsaved;
+    for (const INotationProjectPtr& project : globalContext()->openProjects()) {
+        if (!project->isNewlyCreated()) {
+            m_newProjectPaths.erase(project.get());
+        }
 
-    auto project = currentProject();
-    if (project && project->needAutoSave()) {
-        newProjectPath = projectPath(project);
+        const bool isNew = project->isNewlyCreated() && !project->isImported();
+        if (project->needSave().val || isNew) {
+            unsaved.insert(projectPath(project));
+        }
     }
 
-    if (!m_lastProjectPathNeedingAutosave.empty()
-        && m_lastProjectPathNeedingAutosave != newProjectPath) {
-        removeProjectUnsavedChanges(m_lastProjectPathNeedingAutosave);
+    for (const muse::io::path_t& path : m_unsavedProjectPaths) {
+        if (!muse::contains(unsaved, path)) {
+            removeProjectUnsavedChanges(path);
+        }
     }
 
-    m_lastProjectPathNeedingAutosave = newProjectPath;
+    m_unsavedProjectPaths = std::move(unsaved);
 }
 
 void ProjectAutoSaver::onTrySave()
@@ -151,12 +183,13 @@ void ProjectAutoSaver::onTrySave()
         }
     };
 
-    INotationProjectPtr project = globalContext()->currentProject();
-    if (!project) {
-        LOGD() << "[autosave] no project";
-        return;
+    for (const INotationProjectPtr& project : globalContext()->openProjects()) {
+        trySave(project);
     }
+}
 
+void ProjectAutoSaver::trySave(const INotationProjectPtr& project)
+{
     if (!project->needAutoSave()) {
         LOGD() << "[autosave] project does not need save";
         return;
@@ -181,7 +214,36 @@ void ProjectAutoSaver::onTrySave()
     LOGD() << "[autosave] successfully saved project";
 }
 
-muse::io::path_t ProjectAutoSaver::projectPath(INotationProjectPtr project) const
+muse::io::path_t ProjectAutoSaver::projectPath(const INotationProjectPtr& project) const
 {
-    return project->isNewlyCreated() ? configuration()->newProjectTemporaryPath() : project->path();
+    if (!project->isNewlyCreated()) {
+        return project->path();
+    }
+
+    const auto it = m_newProjectPaths.find(project.get());
+    if (it != m_newProjectPaths.end()) {
+        return it->second;
+    }
+
+    const auto isTaken = [this](const muse::io::path_t& path) {
+        return fileSystem()->exists(path)
+               || std::any_of(m_newProjectPaths.begin(), m_newProjectPaths.end(), [&path](const auto& pair) {
+            return pair.second == path;
+        });
+    };
+
+    const muse::io::path_t first = configuration()->newProjectTemporaryPath();
+    muse::io::path_t path = first;
+    for (int number = 2; isTaken(path); ++number) {
+        path = io::dirpath(first) + "/" + io::completeBasename(first) + "_" + std::to_string(number) + "." + io::suffix(first);
+    }
+
+    m_newProjectPaths[project.get()] = path;
+    return path;
+}
+
+//! A new score that is restored stays where it is
+void ProjectAutoSaver::setNewProjectPath(const INotationProjectPtr& project, const muse::io::path_t& path)
+{
+    m_newProjectPaths[project.get()] = path;
 }

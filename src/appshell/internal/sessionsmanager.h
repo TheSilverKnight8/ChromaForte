@@ -30,6 +30,7 @@
 #include "actions/iactionsdispatcher.h"
 #include "context/iglobalcontext.h"
 #include "multiwindows/imultiwindowsprovider.h"
+#include "project/iprojectautosaver.h"
 #include "project/iprojectconfiguration.h"
 #include "iappshellconfiguration.h"
 
@@ -39,10 +40,10 @@ namespace mu::appshell {
 class SessionsManager : public ISessionsManager, public muse::Contextable, public muse::async::Asyncable
 {
     muse::GlobalInject<muse::mi::IMultiWindowsProvider> multiwindowsProvider;
-    muse::GlobalInject<project::IProjectConfiguration> projectConfiguration;
     muse::GlobalInject<IAppShellConfiguration> configuration;
     muse::ContextInject<muse::actions::IActionsDispatcher> dispatcher = { this };
     muse::ContextInject<context::IGlobalContext> globalContext = { this };
+    muse::ContextInject<project::IProjectAutoSaver> projectAutoSaver = { this };
 
 public:
     SessionsManager(const muse::modularity::ContextPtr& iocCtx)
@@ -62,7 +63,7 @@ private:
     void removeProjectFromSession(const muse::io::path_t& projectPath);
     void addProjectToSession(const muse::io::path_t& projectPath);
 
-    muse::io::path_t m_lastOpenedProjectPath;
+    muse::io::paths_t m_openedProjectsPaths;
 };
 }
 

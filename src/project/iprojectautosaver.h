@@ -26,6 +26,8 @@
 
 #include "modularity/imoduleinterface.h"
 
+#include "inotationproject.h"
+
 namespace mu::project {
 class IProjectAutoSaver : MODULE_CONTEXT_INTERFACE
 {
@@ -38,6 +40,11 @@ public:
     virtual void removeProjectUnsavedChanges(const muse::io::path_t& projectPath) = 0;
 
     virtual bool isAutosaveOfNewlyCreatedProject(const muse::io::path_t& projectPath) const = 0;
+
+    //! Chromaforte: the file of a project, or where it is kept until it is saved for the first time: every new score has a
+    //! place of its own, because several of them can be open
+    virtual muse::io::path_t projectPath(const INotationProjectPtr& project) const = 0;
+    virtual void setNewProjectPath(const INotationProjectPtr& project, const muse::io::path_t& path) = 0;
 
     virtual muse::io::path_t projectOriginalPath(const muse::io::path_t& projectAutoSavePath) const = 0;
     virtual muse::io::path_t projectAutoSavePath(const muse::io::path_t& projectPath) const = 0;

@@ -27,6 +27,7 @@
 #include "types/uri.h"
 #include "io/path.h"
 
+#include "inotationproject.h"
 #include "types/projecttypes.h"
 
 class QUrl;
@@ -43,6 +44,8 @@ public:
     virtual bool isFileSupported(const muse::io::path_t& path) const = 0;
     virtual muse::Ret openProject(const ProjectFile& file) = 0;
     virtual bool closeOpenedProject(bool goToHome = true) = 0;
+    virtual bool closeProject(const INotationProjectPtr& project) = 0;
+    virtual bool closeAllProjects(bool goToHome = true) = 0;
     virtual bool saveProject(const muse::io::path_t& path = muse::io::path_t()) = 0;
     virtual bool saveProjectLocally(
         const muse::io::path_t& path = muse::io::path_t(), SaveMode saveMode = SaveMode::Save, bool createBackup = true) = 0;
