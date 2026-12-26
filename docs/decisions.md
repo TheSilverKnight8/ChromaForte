@@ -137,7 +137,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
