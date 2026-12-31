@@ -2939,3 +2939,65 @@ TEST_F(Engraving_HiddenLayersTests, randomMarkings)
     EXPECT_EQ(difference(play(), full), "");
     EXPECT_EQ(difference(play(live), full), "");
 }
+
+//! Raising notes lays out only a part of the score again. What is not changed has to stay where it is.
+TEST_F(Engraving_HiddenLayersTests, bracketsStayWhenNotesBeforeAreRaised)
+{
+    static constexpr int A2 = 45;
+    static constexpr int A1 = 33;
+    static constexpr int D2 = 38;
+    static constexpr int E2 = 40;
+    const Fraction quarter(1, 4);
+
+    // Four measures with a pedal line under each. The last two end with a triplet under an octave, whose first rest does not show.
+    for (int i = 0; i < 16; ++i) {
+        const Fraction tick = quarter * i;
+        const bool overTriplet = i >= 8 && i % 4 == 3;
+        click(tick, C5, DurationType::V_QUARTER);
+        click(tick, A2, overTriplet ? DurationType::V_EIGHTH : DurationType::V_QUARTER, 1);
+        click(tick, A1, overTriplet ? DurationType::V_EIGHTH : DurationType::V_QUARTER, 1);
+        if (overTriplet) {
+            cursorTo(tick, 1);
+            typeTuplet(Fraction(3, 2), DurationType::V_QUARTER);
+            typeRest(DurationType::V_EIGHTH);
+            type(D2, DurationType::V_EIGHTH);
+            type(E2, DurationType::V_EIGHTH);
+            setLength(noteAt(tick, A2, 1), DurationType::V_QUARTER);
+            score->inputState().setNoteEntryMode(true);
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        addLine(Factory::createPedal(score->dummy()), Fraction(i, 1), Fraction(i + 1, 1), 1);
+    }
+    ASSERT_EQ(shownNumbers(score).size(), 2u);
+    ASSERT_TRUE(shownNumbers(score)[0]->elements().front()->isRest());
+    score->inputState().setNoteEntryMode(false);
+
+    // The brackets, the pedal lines, and the rests that do not show
+    auto heights = [this]() {
+        std::vector<double> result;
+        for (const Tuplet* t : shownNumbers(score)) {
+            result.push_back(t->y() + t->p1().y());
+            result.push_back(t->y() + t->p2().y());
+            result.push_back(t->elements().front()->y());
+        }
+        for (const auto& [tick, spanner] : score->spanner()) {
+            result.push_back(spanner->frontSegment()->y());
+        }
+        return result;
+    };
+
+    score->doLayout();
+    const std::vector<double> before = heights();
+    for (int i = 0; i < 24; ++i) {
+        score->select(noteAt(quarter * (i % 8), C5 + i / 8));
+        score->startCmd(TranslatableString::untranslatable("Hidden layers tests"));
+        score->upDown(true, UpDownMode::CHROMATIC);
+        score->endCmd();
+        const std::vector<double> after = heights();
+        ASSERT_EQ(after.size(), before.size());
+        for (size_t j = 0; j < after.size(); ++j) {
+            ASSERT_NEAR(after[j], before[j], 0.1 * score->style().spatium()) << "place " << j << " after raising " << i + 1 << " notes";
+        }
+    }
+}

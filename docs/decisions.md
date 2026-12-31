@@ -468,6 +468,10 @@ MuseScore opens a new window for every score. Caleb asked for a way without all 
 | After a crash | All scores that were open come back. Every new score that has never been saved has its own recovery file; MuseScore has one for each window. |
 | Sounds | Only the score that is shown has its instruments loaded, so ten open scores don't need ten times the memory. |
 
+## Fixes after 0.10.0
+
+- Raising or lowering notes moved triplet brackets and pedal lines away from the staff, a little more with each key press. A rest that does not show was pushed away from the notes at every layout, but its old position was not reset first (`RestLayout::layoutRest`, `collectChordsAndRest`). These rests now stay in the middle of the staff. The positions are not saved in the score file, so scores are not harmed.
+
 ## Known limits
 
 - The drum set editor still mentions voices. Chromaforte only opens drum staves from other files.

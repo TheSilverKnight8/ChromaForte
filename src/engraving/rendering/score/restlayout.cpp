@@ -43,7 +43,10 @@ void RestLayout::layoutRest(const Rest* item, Rest::LayoutData* ldata, const Lay
             fillShape(item, ldata, ctx.conf());
             ldata->setPos(PointF(0.0, 10 * item->spatium()));
         } else {
-            ldata->reset();
+            ldata->reset(); // does not reset the position
+            const Staff* staff = item->staff();
+            const Fraction tick = item->tick();
+            ldata->setPos(PointF(0.0, staff ? computeNaturalLine(staff->lines(tick)) * staff->lineDistance(tick) * item->spatium() : 0.0));
         }
         return;
     }
