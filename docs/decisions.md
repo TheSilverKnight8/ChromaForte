@@ -137,7 +137,7 @@ One MusicXML test fails, `inferredTechnique`. It guesses a playing technique fro
 | Item | Choice | Why |
 | --- | --- | --- |
 | Icon and start screen | A forte sign in Caleb's colors, drawn from MuseScore's own openly licensed fonts. | MuseScore's name and logo are its trademarks; the code license does not cover them. |
-| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs, 0.10.0 for the updates. About shows the MuseScore version it is built on. | |
+| Version | Chromaforte has its own number: 0.2.0 for Stage 2, 0.3.0 for Stage 3, 0.4.0 for Stage 4, 0.5.0 for Stage 5, 0.6.0 for Stage 6, 0.7.0 for Stage 7, 0.8.0 for Stage 8, 0.9.0 for the falling notes and the tabs, 0.10.0 for the updates. The last digit goes up for a version that only fixes something. About shows the MuseScore version it is built on. | |
 | Settings | Kept apart from MuseScore's, and scores are saved in Documents/Chromaforte by default. | Both apps can be installed together without changing each other. |
 | Files | Scores are saved as `.mscz`, MuseScore's own type. Double-clicking one still opens MuseScore when both are installed. | Stage 1 keeps files readable by MuseScore. |
 
@@ -467,6 +467,10 @@ MuseScore opens a new window for every score. Caleb asked for a way without all 
 | Playback position | Goes to the start when another score is chosen. |
 | After a crash | All scores that were open come back. Every new score that has never been saved has its own recovery file; MuseScore has one for each window. |
 | Sounds | Only the score that is shown has its instruments loaded, so ten open scores don't need ten times the memory. |
+
+## Fixes in 0.10.1
+
+- Raising or lowering notes moved triplet brackets and pedal lines away from the staff, a little more with each key press. A rest that does not show was pushed away from the notes at every layout, but its old position was not reset first (`RestLayout::layoutRest`, `collectChordsAndRest`). These rests now stay in the middle of the staff. The positions are not saved in the score file, so scores are not harmed.
 
 ## Known limits
 
